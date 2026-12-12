@@ -1,6 +1,5 @@
-# Artefacts de build / caches locaux — jamais versionnés.
+# Caches locaux — jamais versionnés.
 build/
-dist/
 *.egg-info/
 __pycache__/
 *.py[cod]
@@ -9,7 +8,8 @@ __pycache__/
 .venv/
 venv/
 
-# Rapports de test produits localement (les artefacts de CI sont téléversés, pas committés).
+# Rapports de test produits localement (la CI téléverse ses propres rapports).
 reports/
-*.xml
-!source/schema/**/*.xml
+
+# dist/ est versionné volontairement : le paquet de livraison doit rester
+# vérifiable par SHA256SUMS.txt depuis un simple clone.
