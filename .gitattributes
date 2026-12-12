@@ -1,0 +1,7 @@
+# Les empreintes de SHA256SUMS.txt portent sur les octets exacts : git ne doit
+# convertir aucune fin de ligne. Les scripts shell exigent LF pour rester exécutables.
+* -text
+*.sh text eol=lf
+*.sql text eol=lf
+*.yml text eol=lf
+*.py text eol=lf

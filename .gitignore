@@ -1,0 +1,15 @@
+# Artefacts de build / caches locaux — jamais versionnés.
+build/
+dist/
+*.egg-info/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.hypothesis/
+.venv/
+venv/
+
+# Rapports de test produits localement (les artefacts de CI sont téléversés, pas committés).
+reports/
+*.xml
+!source/schema/**/*.xml

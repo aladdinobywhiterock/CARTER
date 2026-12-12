@@ -1,0 +1,50 @@
+POLYRISK v0.6.4 — preuves d'exécution locales
+Date de préparation : 2026-12-11
+
+ENVIRONNEMENT
+- Python: 3.13.5
+- NumPy: 2.3.5
+- SciPy: 1.17.0
+- pytest: 9.0.2
+- Hypothesis: absent
+- PostgreSQL server tools (initdb/pg_ctl/psql/postgres): absents
+- Docker/Podman: absents
+
+COMMANDES ET RÉSULTATS
+1) python -m compileall -q polyrisk tests
+   PASS — compilation Python complète.
+
+2) python -m pytest -o addopts= -q tests/architecture tests/smoke tests/golden/test_contracts.py
+   PASS — 57 passed.
+
+3) PYTHONPATH=/mnt/data/polyrisk_validation/shims:$PWD python -m pytest -o addopts= -q tests/golden/test_golden.py tests/golden/test_v06_modules.py
+   PASS — 60 passed, 2 skipped.
+   NOTE — les 2 tests property-based Hypothesis ont été ignorés faute de dépendance réelle.
+
+4) OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 MKL_NUM_THREADS=1 PYTHONPATH=... pytest tests/golden/test_crossvalidation.py -k 'not fit_rho'
+   PASS — 47 passed, 5 deselected.
+
+5) OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 MKL_NUM_THREADS=1 PYTHONPATH=... pytest tests/golden/test_crossvalidation.py -k 'fit_rho'
+   PASS — 5 passed, 47 deselected.
+
+6) python -m pytest -o addopts= -q tests/integration
+   86 skipped — aucun binaire PostgreSQL 16 détecté.
+
+7) python -m pytest -o addopts= --collect-only -q tests/integration
+   PASS — 86 tests collectés (collecte uniquement, aucune exécution SQL).
+
+INTERPRÉTATION
+- Total Python effectivement exécuté : 169 passed, 2 skipped, en lots séparés.
+
+8) python -m pip wheel . --no-deps --no-build-isolation -w /mnt/data/polyrisk-build-v064
+   PASS — polyrisk_core-0.6.4-py3-none-any.whl construit.
+   SHA-256: 6897926aae97f73d9b4c4135e8678e8280215154b82f549697b16d621959a110
+   Vérification archive : 20 fichiers, schéma SQL et migration inclus.
+
+9) Installation isolée du wheel avec pip --target puis import du package.
+   PASS — __version__=0.6.4 ; simulation catégorielle à contraintes exactement-un
+   exécutée avec PCG64, 100 tirages.
+- Les 86 tests SQL sont présents, mais non exécutés en l'absence de PostgreSQL.
+- Le mode `POLYRISK_REQUIRE_POSTGRES=1` a été exécuté sur un test d'intégration et échoue explicitement à la création du fixture, car `initdb`, `pg_ctl` et `psql` sont absents ; il ne transforme pas l'absence de base en succès.
+- L'exécution du workflow GitHub Actions n'a pas été observée.
+- Toute validation runtime SQL, RLS, triggers, migration, ownership, extension ou SECURITY DEFINER reste en attente d'un run PostgreSQL 16 strict.

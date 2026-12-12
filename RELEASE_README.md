@@ -1,0 +1,54 @@
+# POLYRISK v0.6.5 — package corrigé et preuves de validation
+
+Ce paquet contient :
+- `source/` : code Python, schémas SQL, migration 0063, tests, CI et documentation ;
+- `dist/` : wheel Python et source distribution (sdist) ;
+- `SHA256SUMS.txt` : empreintes des artefacts de livraison et de la migration.
+
+## Installation du wheel
+
+```bash
+python -m pip install dist/polyrisk_core-0.6.5-py3-none-any.whl
+```
+
+## Reproduction des tests
+
+Installer les dépendances de test du projet, puis depuis `source/` :
+
+```bash
+python -m pip install -e '.[test]'
+POLYRISK_REQUIRE_POSTGRES=1 ./scripts/validate.sh
+```
+
+Le mode strict exige PostgreSQL 16 et échoue si ses outils serveur ne sont pas disponibles.
+
+## Migration base existante
+
+Lire impérativement `source/MIGRATION_GUIDE_v0.6.5.md`. La migration `0063_crowd_column_privilege_minimisation.sql` est à exécuter selon le chemin de migration adapté à l'historique réel de la base. Faire une sauvegarde et tester sur clone avant production.
+
+## État de validation (12 décembre 2026)
+
+- 278 tests Python réussis, 0 échec, 0 ignoré, sous `POLYRISK_REQUIRE_POSTGRES=1` et
+  `scripts/validate.sh` (6/6), dont les 101 tests d'intégration PostgreSQL 16.
+- 2 propriétés Hypothesis réellement exécutées (pytest 9.1.1, Hypothesis 6.170.9), sans shim.
+- PostgreSQL 16.4 : `schema_v0.6.sql`, `roles_v0.6.sql` puis migration `0063` appliqués sur base neuve par un propriétaire non-superutilisateur ; migration 0063 rejouable.
+- Concurrence multi-session réelle (8 scénarios) : double soumission simultanée, course
+  non-réponse/prévision, course soumission/clôture à trois décalages, double ancrage, et
+  isolation RLS de six sessions parallèles.
+- `pg_dump`/`pg_restore` aller-retour sur base vierge : schéma, gardes, privilèges et RLS
+  restitués ; purge d'un sujet de bout en bout, y compris après restauration d'une
+  sauvegarde post-purge (DB-09).
+- Portabilité prouvée : le même `scripts/validate.sh` donne 278 passed / 0 skipped sur
+  Windows (branche TCP loopback) et sur Ubuntu 24.04 réel (branche POSIX, socket Unix,
+  `su nobody`). Le runner produit des rapports JUnit que la CI téléverse ; les deux
+  plateformes produisent le même jeu de 5 rapports (63 + 62 + 5 + 47 + 101 = 278).
+- Le wheel reconstruit a été installé hors du dépôt et importé : version 0.6.5, échantillonneur
+  catégoriel conforme, migration 0063 présente dans `data/share/polyrisk/schema/migrations`.
+- Non couvert à ce stade : intégration KMS/HSM (DB-06), stockage objet WORM (DB-05),
+  migration rejouée sur un dump client réel avec grants historiques, pooling de connexions,
+  exécution du workflow GitHub Actions à distance.
+- Aucun statut de certification production n'est revendiqué. Les portes G0, G1 et G2 restent fermées ; production = NO-GO.
+
+Voir `source/VALIDATION_EVIDENCE_v0.6.5_postgresql.txt` (runtime PostgreSQL),
+`source/VALIDATION_EVIDENCE_v0.6.5.txt` (environnement de préparation) et
+`source/REMEDIATION_REPORT_v0.6.5.md`.

@@ -1,0 +1,45 @@
+POLYRISK v0.6 / v0.6.1 — preuves de validation
+Date: 2026-12-11
+Source archive SHA-256: 1c0a17c793436cd1eafb3ce52151230ad811fc8f30098fb8e94c76b5323a577a
+
+ENVIRONNEMENT
+Python 3.13.5
+NumPy 2.3.5
+SciPy 1.17.0
+pytest 9.0.2
+Hypothesis: absent
+PostgreSQL 16 initdb/pg_ctl/psql: absent
+Docker: absent
+
+EXECUTIONS REUSSIES
+1) python -m compileall -q polyrisk tests
+   PASS
+2) python -m pip install -e . --no-deps --no-build-isolation
+   PASS (build editable + installation du package)
+3) python -m pytest -o addopts= -q tests/architecture tests/golden
+   Avec un shim Hypothesis local qui saute explicitement les deux fonctions @given:
+   148 passed, 2 skipped, 31.34s.
+   NOTE: les deux tests Hypothesis ne sont pas exécutés. Shim non inclus dans le livrable.
+4) test_crossvalidation.py exécuté en partitions:
+   28 passed (bvn/stress/higham)
+   7 passed (ES/additivité/non-additivité)
+   5 passed (ES bounds vs brute force)
+   10 passed (réconciliation/horizon/rho/platform)
+   1 passed (snapshot unavailable)
+   TOTAL 51 passed.
+5) python -m pytest -o addopts= -q -rs tests/integration
+   75 skipped: binaire PostgreSQL 16 manquant. AUCUN test SQL n'est déclaré passé.
+6) POLYRISK_REQUIRE_POSTGRES=1 ... test d'intégration ciblé
+   ÉCHEC ATTENDU: le fixture fail explicitement si PostgreSQL est obligatoire mais absent.
+
+CONTROLE STATIQUE
+- Tests AST vérifient que `polyrisk/formulas/` n'importe pas de module I/O/réseau/DB/LLM.
+- Tests AST vérifient l'absence d'appels de signing/envoi de transaction dans le noyau.
+- Les scripts SQL ont été lus, leurs privilèges et RLS comparés aux besoins de soumission aveugle.
+- Aucun parseur PostgreSQL et aucun serveur n'étaient disponibles ; pas de validation syntaxique/runtime SQL.
+
+CONCLUSION
+Noyau: PASS CONDITIONNEL.
+SQL/RLS: NON VALIDE RUNTIME, sécurité Crowd NO-GO.
+Application complète: non fournie dans l'archive.
+Production: NO-GO.

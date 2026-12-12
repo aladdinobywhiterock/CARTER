@@ -1,0 +1,54 @@
+[build-system]
+requires = ["setuptools>=77", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "polyrisk-core"
+version = "0.6.5"
+description = "Noyau quantitatif auditable de POLYRISK (lecture seule)"
+readme = "README.md"
+requires-python = ">=3.12"
+license = "LicenseRef-Proprietary"
+dependencies = [
+  "numpy>=2.0,<3.0",
+  "scipy>=1.14,<2.0",
+]
+
+[project.optional-dependencies]
+test = [
+  "pytest>=8.0,<10",
+  "hypothesis>=6.100,<7",
+]
+dev = [
+  "ruff>=0.6,<1",
+  "mypy>=1.11,<2",
+  "coverage>=7.6,<8",
+]
+
+[tool.setuptools.packages.find]
+where = ["."]
+include = ["polyrisk*"]
+
+[tool.pytest.ini_options]
+pythonpath = ["."]
+testpaths = ["tests"]
+addopts = "-q -p no:cacheprovider"
+
+[tool.setuptools.data-files]
+"share/polyrisk/schema" = [
+  "schema/schema_v0.5.sql",
+  "schema/schema_v0.6.sql",
+  "schema/roles_v0.6.sql",
+]
+"share/polyrisk/schema/migrations" = [
+  "schema/migrations/0062_crowd_access_and_assignment_integrity.sql",
+  "schema/migrations/0063_crowd_column_privilege_minimisation.sql",
+]
+"share/polyrisk/docs" = [
+  "POLYRISK_SPEC_v0.6.md",
+  "SECURITY_ACCESS_MATRIX.md",
+  "REMEDIATION_REPORT_v0.6.5.md",
+  "MIGRATION_GUIDE_v0.6.5.md",
+  "REVISION_NOTES_v0.6.5.md",
+  "TARGET_SERVICE_CONTRACTS.md",
+]

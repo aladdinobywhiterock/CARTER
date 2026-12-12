@@ -1,0 +1,75 @@
+POLYRISK v0.6.5 — journal de validation locale
+Date : 2026-12-11
+
+ENVIRONNEMENT
+- Python: 3.13.5
+- NumPy: 2.3.5
+- SciPy: 1.17.0
+- pytest: 9.0.2
+- Hypothesis: non installé (installation distante indisponible dans cet environnement)
+- PostgreSQL server tools (initdb/pg_ctl/psql/postgres): absents
+- Docker/Podman: absents
+
+COMMANDES ET RÉSULTATS
+1) python -m compileall -q polyrisk tests
+   PASS — compilation Python complète.
+
+2) python -m pytest -o addopts= -q tests/architecture tests/smoke tests/golden/test_contracts.py
+   PASS — 63 passed.
+
+3) PYTHONPATH=/mnt/data/polyrisk_validation/shims:$PWD python -m pytest -o addopts= -q tests/golden/test_golden.py tests/golden/test_v06_modules.py
+   PASS — 60 passed, 2 skipped.
+   NOTE — un shim local a permis la collecte des tests dépendant d'Hypothesis ; les deux propriétés
+   Hypothesis ont été ignorées. Elles ne sont PAS comptées comme réussies.
+
+4) OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 MKL_NUM_THREADS=1 python -m pytest -o addopts= -q tests/golden/test_crossvalidation.py -k 'fit_rho'
+   PASS — 5 passed, 47 deselected.
+
+5) OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 MKL_NUM_THREADS=1 python -m pytest -o addopts= -q tests/golden/test_crossvalidation.py -k 'not fit_rho'
+   PASS — 47 passed, 5 deselected.
+
+6) PYTHONPATH=/mnt/data/polyrisk_validation/shims:$PWD ./scripts/validate.sh
+   PASS — runner officiel : 63 + (60 passed, 2 skipped) + 5 + 47.
+   TOTAL : 175 passed, 2 skipped. Compilation également PASS.
+   Le runner a affiché que le groupe PostgreSQL n'était pas exécuté en mode non strict.
+
+7) python -m pytest -o addopts= -q --collect-only tests/integration
+   PASS — 90 tests PostgreSQL collectés, collecte uniquement.
+
+8) python -m pytest -o addopts= -q tests/integration
+   90 skipped — absence des outils PostgreSQL 16.
+
+9) POLYRISK_REQUIRE_POSTGRES=1 python -m pytest -o addopts= -q tests/integration/test_migration_0063.py::test_0063_assignment_insert_cannot_forge_response_and_migration_is_repeatable
+   ÉCHEC ATTENDU — le fixture refuse de démarrer faute de initdb, pg_ctl, psql.
+   Ce résultat prouve que le mode strict bloque l'absence de base ; il ne valide pas le SQL.
+
+10) python -m pip wheel . --no-deps --no-build-isolation --wheel-dir dist
+    PASS — polyrisk_core-0.6.5-py3-none-any.whl construit.
+    SHA-256: c0314644d192df60ed2c34b14e2ad84c87f06de86b9601552f6f823d4c9679c8
+    Vérification archive : migration 0063, guide 0.6.5 et rapport 0.6.5 présents ; archive relue après construction.
+
+11) Construction du sdist via le backend PEP 517.
+    PASS — archive source construite ; contient la migration 0063 et les tests d’intégration de cette migration.
+
+12) Installation isolée du wheel avec pip --target puis import depuis /tmp (hors dépôt source).
+    PASS — __version__=0.6.5 ; simulation catégorielle à contrainte exactly_one exécutée,
+    1 000 tirages, tous les résultats respectent exactement une issue ; migration 0063 présente.
+
+INTERPRÉTATION
+- Tests Python exécutés : 175 passed, 2 skipped.
+- Les 2 skips Hypothesis sont exclus du compte de succès.
+- Les 90 tests SQL sont présents/collectables mais NON exécutés ; aucun trigger, ACL, RLS,
+  SECURITY DEFINER ou migration n'a été validé en runtime sur PostgreSQL dans cet environnement.
+- MISE À JOUR 2026-12-11 : ce point est levé. PostgreSQL 16.4 est disponible dans un second
+  environnement et les 101 tests d'intégration y ont été exécutés et réussis (suite complète :
+  278 passed, 0 failed, 0 skipped, Hypothesis 6.170.9 inclus). Voir
+  VALIDATION_EVIDENCE_v0.6.5_postgresql.txt.
+  Le présent journal reste la trace fidèle de l'environnement de préparation, où PostgreSQL
+  était effectivement absent.
+- Le workflow GitHub Actions n'a pas été exécuté à distance.
+- L'installation du wheel et le smoke test quantitatif sont validés.
+- Statut global : code Python et package validés localement ; SQL/RLS = pending_runtime_validation ;
+  production = NO-GO jusqu'au run PostgreSQL 16 strict, Hypothesis réel et audit identité multi-tenant.
+  (SQL/RLS, Hypothesis, concurrence multi-session et sauvegarde/restauration sont désormais
+  exécutés et verts. Production reste NO-GO pour : KMS/HSM non branché (DB-06), stockage
+  objet WORM non branché (DB-05), CI Linux distante non rejouée, portes G0/G1/G2 fermées.)

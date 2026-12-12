@@ -1,0 +1,191 @@
+POLYRISK v0.6.5 — journal de validation PostgreSQL 16 (runtime)
+Date : 2026-12-11
+Complète VALIDATION_EVIDENCE_v0.6.5.txt, dont les points 7 à 9 étaient « collecté, non exécuté ».
+
+ENVIRONNEMENT
+- PostgreSQL 16.4, compilé Visual C++ build 1940, 64-bit.
+- Binaires : V:\60_SYSTEM\PortableApps\PostgreSQL\16\bin (installation portable).
+- Windows. Aucun socket Unix : le harnais écoute en TCP sur loopback, port éphémère.
+- Python 3.12.10 (exécution de pytest).
+- pytest 9.1.1, Hypothesis 6.170.9 installés : les propriétés tournent réellement.
+- Cluster jetable par exécution : initdb -> pg_ctl start -> tests -> pg_ctl stop -> suppression.
+
+CORRECTION DU HARNAIS (prérequis à toute exécution)
+Les points 7-9 du journal précédent décrivaient 90 tests « collectables mais jamais exécutés ».
+Cause réelle : tests/integration/conftest.py était Linux-only.
+  - os.geteuid() inconditionnel : NameError sous Windows.
+  - socket Unix (-k <dir>) : inexistant sous Windows.
+  - su -s /bin/bash nobody : inexistant sous Windows.
+  - tempfile.mkdtemp(dir="/var/tmp") : chemin inexistant sous Windows.
+Corrections apportées (tests uniquement, aucun changement de schéma) :
+  - détection os.name == "nt", branche Windows dédiée, chemin POSIX préservé.
+  - TCP loopback sur port éphémère au lieu du socket Unix.
+  - POLYRISK_PGBIN déduit du PATH si non fourni.
+  - redirections fichier au lieu de subprocess pipes : sous Windows, capture_output=True
+    bloque l'appelant aussi longtemps que le serveur PostgreSQL est vivant.
+  - -c lc_messages=C : les tests asserent les messages PostgreSQL anglais.
+
+TROIS DÉFAUTS RÉELS TROUVÉS PAR L'EXÉCUTION
+1) seed.sql créait public.t_hash / public.t_terms_hash APRÈS roles_v0.6.sql, qui révoque
+   EXECUTE par défaut. Les rôles de service ne pouvaient plus appeler les helpers de seed.
+   Corrigé : GRANT EXECUTE explicite dans le seed de test.
+2) test_assignment_nonresponse_is_cleared_when_forecast_is_submitted soumettait une
+   prévision sur le marché 2 avec le snapshot de cote du marché 1. guard_forecast_insert
+   refuse correctement un snapshot rattaché à un autre marché. Le test visait la remise à
+   zéro de nonresponse_code, pas la validation de la cote : il porte désormais sur le
+   marché 1, dont le seed fournit la cote YES.
+3) test_non_superuser_owner.py dupliquait le harnais Linux (geteuid, /var/tmp, su, shell
+   string). Réécrit sur la même abstraction Cluster que conftest.
+
+Aucun de ces défauts ne concerne la migration 0063 ni les décisions de privilèges.
+
+COMMANDES ET RÉSULTATS
+1) Application sur base neuve, propriétaire non-superutilisateur (polyrisk_owner) :
+   schema/schema_v0.6.sql        PASS
+   schema/roles_v0.6.sql         PASS — 10 rôles NOLOGIN, RLS, défauts de privilèges
+   migrations/0063_...sql        PASS — appliquée, rejouable sans effet de bord
+   NOTE : 0063 dépend de roles_v0.6.sql (private.current_subject). Appliquée avant les
+   rôles, elle échoue proprement : « function private.current_subject() does not exist ».
+
+2) POLYRISK_REQUIRE_POSTGRES=1 python -m pytest tests/integration
+   PASS — 101 passed, 0 failed, 0 skipped (163,8 s).
+
+3) POLYRISK_REQUIRE_POSTGRES=1 bash scripts/validate.sh
+   PASS — 6/6 étapes. 63 + 62 + 5 + 47 = 177 hors PostgreSQL, puis 101 en intégration.
+   TOTAL : 278 passed, 0 failed, 0 skipped.
+
+4) python -m pytest tests --junitxml=... (rapport conservé)
+   PASS — 278 passed, 0 failed, 0 skipped (182,5 s).
+
+RÉPARTITION DES 101 TESTS D'INTÉGRATION
+   test_market_integrity          42
+   test_private_and_forecast      23
+   test_roles                     18
+   test_concurrency                8   (nouveau — sessions psql simultanées)
+   test_migration_0062             3
+   test_migration_0063             3
+   test_backup_restore             3   (nouveau — pg_dump/pg_restore, purge DB-09)
+   test_non_superuser_owner        1
+
+CONCURRENCE MULTI-SESSION (nouveau)
+Chaque scénario lance plusieurs processus psql distincts sur la même base ; aucune
+séquence n'est simulée par des appels séquentiels.
+
+- Deux `submit_forecast` simultanés pour la même assignation : exactement une prévision
+  est créée. Le second appel perd la course sur le verrou `FOR UPDATE` posé par
+  guard_forecast_insert, puis échoue sur « déjà répondue ». Vérifié : count(forecast)=1,
+  assignment.responded=true.
+- Non-réponse (`UPDATE ... nonresponse_code`) concurrente d'une prévision : la base
+  sérialise les deux transactions, la prévision l'emporte et efface le code de
+  non-réponse. Aucune ligne ne satisfait `responded AND nonresponse_code IS NOT NULL`.
+  Contrôle négatif associé : sans prévision, la non-réponse persiste.
+- Course soumission/clôture à trois décalages (0,2 s / 0,6 s / 1,8 s contre une clôture à
+  2,1 s sur un lot fermé à 2 s) : aucune prévision n'est horodatée après `closed_at`.
+  Quand la soumission arrive trop tard, le message est « lot fermé, inconnu ou hors délai ».
+- Deux ancrages simultanés du même lot : le second échoue sur la clé primaire, un seul
+  `batch_anchor` existe.
+- Six sessions RLS en parallèle (3 par sujet) sous `polyrisk_engine` : chaque session ne
+  voit que la somme de son propre sujet (10 et 20), aucune fuite croisée.
+
+SAUVEGARDE, RESTAURATION ET PURGE (nouveau — DB-09)
+- `pg_dump -Fc` puis `pg_restore --exit-on-error` dans une base vierge : sujet, positions,
+  rapport de risque et extensions (btree_gist, pgcrypto) restitués à l'identique.
+- Les gardes survivent au voyage : la base restaurée refuse encore la suppression d'un
+  sujet non effacé, la mutation d'un snapshot et la réécriture d'un rapport.
+- La RLS survit : sur la base restaurée, A1 voit 10, A2 voit 0, l'absence de GUC voit 0,
+  et `polyrisk_forecast_api` reçoit toujours « permission denied » sur private.forecast.
+- Purge de bout en bout : DELETE refusé avant effacement ; après
+  `erased_at + key_destroyed_at + erasure_reference`, la suppression en cascade vide
+  personal_source_snapshot, position_snapshot, subject_wallet, combo_position_snapshot,
+  platform_exposure_snapshot, risk_report et report_input, et dissocie le forecaster
+  (subject_id NULL). Une soumission ultérieure est refusée « forecaster non autorisé ».
+- Sauvegarde prise APRÈS purge : restaurée, elle ne fait pas réapparaître le sujet
+  (1 sujet, 1 position, 0 forecaster rattaché). Une sauvegarde n'est donc pas un
+  contournement de l'effacement.
+
+ASSERTIONS MATÉRIELLEMENT VÉRIFIÉES
+Privilèges / minimisation
+- Aucun SELECT de table sur private.forecast, private.subject, private.forecaster pour
+  polyrisk_forecast_api, polyrisk_batch_operator, polyrisk_scorer après 0063.
+- Révocation colonne par colonne en plus de la révocation table : legal_basis,
+  cipher_key_id, handle_cipher, subject_id, responded perdus, y compris INSERT/UPDATE/
+  REFERENCES.
+- polyrisk_scorer garde p mais pas thesis_cipher, falsifiers_cipher, payload_key_id.
+- polyrisk_forecast_api ne lit pas private.forecast.p.
+
+RLS / frontière d'identité
+- Sujet A1 voit son assignation ; sujet A2 voit 0 ligne (GUC polyrisk.subject_id).
+- polyrisk_forecast_api : permission denied sur private.forecast, private.subject,
+  private.forecaster, private.batch_anchor.
+- polyrisk_scorer : permission denied sur private.subject, forecaster.handle_cipher,
+  forecast.thesis_cipher.
+- Rôle inconnu : aucun accès à market.market ni private.subject.
+
+Intégrité / anti-falsification
+- Migration 0063 rejouée deux fois : idempotente.
+- INSERT d'assignation avec responded=true forgé : guard_forecast_assignment_insert()
+  force responded=false et responded_at IS NULL.
+- private.forecaster_is_current_subject(uuid) : refuse sans contexte, autorise avec sujet
+  valide, refuse après expiration de retention_until, refuse après erased_at +
+  key_destroyed_at.
+- Aucune fonction SECURITY DEFINER n'appartient à un superutilisateur.
+
+PROPRIÉTÉS HYPOTHESIS (nouveau — sorties du statut « non exécuté »)
+- Hypothesis 6.170.9 réellement installé ; aucun shim.
+- test_n_equiv_bounds_and_split_invariance (60 exemples) et
+  test_liquidation_properties (80 exemples) exécutés et verts dans les étapes 3/6 et 4/6.
+- Aucun skip : 0 skipped sur les 278 tests.
+
+LIMITES QUI RESTENT OUVERTES
+- Workflow GitHub Actions : le fichier est fourni et produit désormais des rapports JUnit
+  téléversés, mais il n'a pas encore tourné à distance (aucun dépôt distant configuré).
+- KMS/HSM : ciphers de test uniquement, aucune intégration réelle (DB-06 ouverte).
+  La purge teste la base, pas la destruction cryptographique dans un HSM.
+- Stockage objet WORM/Object Lock (DB-05) : non branché.
+- Test de migration sur une copie de base client réelle avec grants historiques.
+- Pooling de connexions : non testé (aucun pooler dans l'environnement).
+- La concurrence testée porte sur la base ; aucune mesure de débit ou de charge.
+
+EXÉCUTION POSIX SUR LINUX RÉEL (12/12/2026)
+Le harnais a été rejoué hors Windows, sur une image Ubuntu 24.04 avec PostgreSQL 16
+installé par paquets, afin d'exercer la branche POSIX de conftest.py (socket Unix,
+/var/tmp, `su nobody` lorsque le processus est root) qui n'avait jamais été rejouée.
+
+Environnement observé :
+  Linux 6.x x86_64, uid 0
+  Python 3.12, numpy 2.5.5, scipy 1.18.1, pytest 9.2.0, hypothesis 6.173.2
+  PostgreSQL 16 (paquets Ubuntu), POLYRISK_PGBIN=/usr/lib/postgresql/16/bin
+
+Résultat de `bash scripts/validate.sh` (identique à Windows) :
+  1/6 compilation                     PASS
+  2/6 architecture + smoke + contrats  63 passed
+  3/6 golden + modules v0.6            62 passed
+  4/6 crossvalidation fit_rho           5 passed
+  5/6 crossvalidation reste            47 passed
+  6/6 intégration PostgreSQL 16       101 passed
+  TOTAL 278 passed, 0 failed, 0 skipped
+
+Rapports JUnit produits par le runner et conservés sur l'hôte :
+  02-architecture-smoke-contrats.xml   63 tests
+  03-golden-v06.xml                    62 tests
+  04-crossvalidation-fit-rho.xml        5 tests
+  05-crossvalidation-reste.xml         47 tests
+  06-postgresql-integration.xml       101 tests
+  agrégat : 278 tests, 0 failure, 0 error, 0 skipped (assertion dans le script de CI)
+
+Le même jeu de rapports est produit sous Windows par le même runner
+(`POLYRISK_JUNIT_DIR` défini) : 63 + 62 + 5 + 47 + 101 = 278, 0 failure, 0 error, 0 skipped.
+La CI GitHub Actions téléverse désormais ce répertoire `reports/`, de sorte qu'un run
+vert reste auditable après coup sans rejouer les tests.
+
+Le même total que sous Windows sur la même révision source prouve que le harnais est
+portable : les deux branches (TCP loopback Windows, socket Unix POSIX) produisent le
+même verdict.
+
+INTERPRÉTATION
+- PostgreSQL 16 : tests d'intégration exécutés et verts sur Windows et sur Linux.
+- Suite Python complète : 278 passed, 0 failed, 0 skipped sur les deux plateformes.
+- Artefacts reconstruits APRÈS les ajouts de tests, puis rejoués (voir SHA256SUMS.txt).
+  Les deux fichiers de test ajoutés sont dans le sdist.
+- Les portes G0 (droits de données), G1 (légalité des données privées) et G2 (lancement
+  payant) restent fermées. Statut production : NO-GO.
