@@ -68,9 +68,9 @@ Le rapport `REMEDIATION_REPORT_v0.6.5.md` et `VALIDATION_EVIDENCE_v0.6.5.txt` do
 
 Dans l'environnement d'exécution final : **278 tests passent, 0 échec, 0 ignoré**, dont 101 tests d'intégration PostgreSQL 16 et les 2 propriétés Hypothesis réellement exécutées (pytest 9.1.1, Hypothesis 6.170.9). `scripts/validate.sh` passe ses 6 étapes. Le SQL est **validé en runtime** : schéma, rôles, migration 0063, RLS, privilèges, concurrence multi-session, sauvegarde/restauration et purge d'un sujet.
 
-Reste non prouvé : l'intégration KMS/HSM (DB-06), le stockage objet WORM (DB-05), l'audit indépendant d'identité multi-tenant, le pooling de connexions, et l'exécution du harnais sur un hôte Linux.
+Reste non prouvé : l'intégration KMS/HSM (DB-06), le stockage objet WORM (DB-05), la migration rejouée sur un dump client réel avec grants historiques, et le pooling de connexions.
 
-Le workflow GitHub Actions est fourni mais sa réussite distante doit encore être observée. Le paquet n'est pas certifié production.
+Le harnais est en revanche portable : le même `scripts/validate.sh` donne 278 passed / 0 skipped sous Windows et sur Ubuntu 24.04, et produit des rapports JUnit que la CI téléverse. Le workflow GitHub Actions est fourni mais sa réussite distante doit encore être observée. Le paquet n'est pas certifié production.
 
 ## Documents
 
