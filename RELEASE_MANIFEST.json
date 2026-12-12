@@ -52,8 +52,8 @@
       "branch": "main",
       "initial_commit": "135413c",
       "dist_versioned": true,
-      "sums_entries": 21,
-      "clean_clone_verification": "21/21 checksums match, then validate.sh 278 passed / 0 skipped"
+      "sums_entries": 22,
+      "clean_clone_verification": "22/22 checksums match, then validate.sh 278 passed / 0 skipped"
     },
     "linux_validation": {
       "runner": "scripts/validate.sh 6/6",

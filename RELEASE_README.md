@@ -45,7 +45,7 @@ Lire impérativement `source/MIGRATION_GUIDE_v0.6.5.md`. La migration `0063_crow
 - Le wheel reconstruit a été installé hors du dépôt et importé : version 0.6.5, échantillonneur
   catégoriel conforme, migration 0063 présente dans `data/share/polyrisk/schema/migrations`.
 - Livraison reproductible : dépôt git initialisé (`main`), `dist/` versionné, `SHA256SUMS.txt`
-  couvre 21 fichiers ; dans un clone propre, 21/21 empreintes concordent puis
+  couvre 22 fichiers ; dans un clone propre, 22/22 empreintes concordent puis
   `validate.sh` repasse 278/278.
 - Non couvert à ce stade : intégration KMS/HSM (DB-06), stockage objet WORM (DB-05),
   migration rejouée sur un dump client réel avec grants historiques, pooling de connexions,
