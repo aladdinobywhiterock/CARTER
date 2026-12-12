@@ -71,5 +71,7 @@ INTERPRÉTATION
 - Statut global : code Python et package validés localement ; SQL/RLS = pending_runtime_validation ;
   production = NO-GO jusqu'au run PostgreSQL 16 strict, Hypothesis réel et audit identité multi-tenant.
   (SQL/RLS, Hypothesis, concurrence multi-session et sauvegarde/restauration sont désormais
-  exécutés et verts. Production reste NO-GO pour : KMS/HSM non branché (DB-06), stockage
-  objet WORM non branché (DB-05), CI Linux distante non rejouée, portes G0/G1/G2 fermées.)
+  exécutés et verts. Le harnais a aussi été rejoué sur Ubuntu 24.04 réel : 278 passed, 0 skipped.
+  Production reste NO-GO pour : KMS/HSM non branché (DB-06), stockage objet WORM non branché
+  (DB-05), migration non rejouée sur un dump client réel, pooling de connexions non testé, et
+  workflow GitHub Actions jamais exécuté à distance — aucun dépôt distant n'est configuré.)
