@@ -47,6 +47,14 @@
     "postgresql_subject_purge": "end-to-end: cascade delete, forecaster detachment, post-purge backup does not resurrect",
     "wheel_isolated_install_smoke_test": "passed (import, categorical sampler, migration 0063 present in wheel)",
     "validation_runner": "scripts/validate.sh 6/6 under Git Bash (Windows) and on Ubuntu 24.04",
+    "repository": {
+      "vcs": "git",
+      "branch": "main",
+      "initial_commit": "135413c",
+      "dist_versioned": true,
+      "sums_entries": 21,
+      "clean_clone_verification": "21/21 checksums match, then validate.sh 278 passed / 0 skipped"
+    },
     "linux_validation": {
       "runner": "scripts/validate.sh 6/6",
       "tests_total": 278,
