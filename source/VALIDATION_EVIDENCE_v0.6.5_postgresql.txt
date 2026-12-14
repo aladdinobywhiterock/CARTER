@@ -288,6 +288,27 @@ C'est la reproduction la plus fidèle d'un job GitHub Actions qu'il soit possibl
 sans accès au dépôt : même point de départ (clone), même utilisateur (non privilégié),
 mêmes commandes (celles du YAML).
 
+**Condition 6 — `shellcheck` manquant, puis éclatement de mots (défaut réel, corrigé).**
+`actionlint` n'analyse les blocs `run:` que si `shellcheck` est installé ; sans lui il les
+saute silencieusement. Le binaire manquait : le « exit 0 » précédent ne couvrait donc pas
+les scripts shell du workflow. `shellcheck 0.10.0` installé, `actionlint` reste à exit 0.
+
+`shellcheck` sur `scripts/validate.sh` a révélé cinq SC2046 : `$(junit ...)` n'était pas
+quotée, donc sujette à l'éclatement de mots. Conséquence concrète : un
+`POLYRISK_JUNIT_DIR` contenant une espace (par exemple
+`C:\...\space test\junit out`) transforme l'option en plusieurs arguments et `pytest`
+reçoit des chemins tronqués. Corrigé par un tableau `JUNIT_ARGS` :
+
+```
+junit() { JUNIT_ARGS=(); [[ -n "${POLYRISK_JUNIT_DIR:-}" ]] && JUNIT_ARGS=("--junitxml=$POLYRISK_JUNIT_DIR/$1.xml"); }
+python -m pytest -o addopts= -q "${JUNIT_ARGS[@]}" ...
+```
+
+Vérifications : `shellcheck -S style` exit 0 ; exécution réelle avec
+`POLYRISK_JUNIT_DIR` contenant une espace — 278 passed, et les 5 rapports atterrissent
+dans ce dossier, aucun rapport parasite ailleurs. Le cas « tableau vide sous `set -u` »
+est sûr en bash 5.3 (aucun argument ajouté).
+
 INTERPRÉTATION
 - PostgreSQL 16 : tests d'intégration exécutés et verts sur Windows et sur Linux.
 - Suite Python complète : 278 passed, 0 failed, 0 skipped sur les deux plateformes.
