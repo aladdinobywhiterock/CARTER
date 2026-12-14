@@ -251,6 +251,43 @@ dépôt public, aucune organisation. Le jeton ne voit que `Vronnie1990/al-aggreg
 `Vronnie1990/al-api`. Aucune variante de nom (`CARTER`, `carter`, `polyrisk`, …) n'existe
 sous l'un ou l'autre compte. Le dépôt distant n'a donc probablement jamais été créé.
 
+**Condition 4 — bit exécutable de `validate.sh` (défaut réel, corrigé).** Le workflow
+appelle `./scripts/validate.sh`, une exécution directe qui exige le bit `x`. Le fichier
+était indexé en `100644` :
+
+```
+git ls-files -s source/scripts/validate.sh  ->  100644   (avant)
+```
+
+Ce défaut était invisible localement pour deux raisons cumulées : `core.fileMode=false`
+sous Windows, et les commandes utilisées jusqu'ici passaient par `bash scripts/validate.sh`,
+ce qui ne sollicite pas le bit `x`. Sur un runner Linux, la CI aurait échoué sur
+`Permission denied` avant d'exécuter le moindre test. Corrigé par
+`git update-index --chmod=+x` ; vérifié après extraction tar sous Linux :
+`-rwxrwxr-x`, et le script démarre réellement (il ne s'arrête que sur `python: command not found`,
+l'interpréteur n'étant pas installé dans ce conteneur minimal — ce qui prouve qu'il a bien
+été lancé comme programme).
+
+**Condition 5 — clone réel plutôt que copie de l'arbre de travail.** Toutes les
+vérifications précédentes partaient d'une copie du répertoire local, qui embarque des
+fichiers non suivis et les modes du système de fichiers hôte. `actions/checkout` fait un
+`git clone`. La chaîne complète a donc été rejouée depuis un clone réel, en non-root :
+
+```
+git clone /src /home/runner/repo     -> HEAD f1923ec, 66 fichiers suivis
+ls -l source/scripts/validate.sh     -> -rwxrwxr-x        (bit x conservé)
+ls .github/workflows/                -> ci.yml             (workflow présent)
+ls dist/                             -> wheel + sdist     (dist versionné)
+cd source && ./scripts/validate.sh   -> 63+62+5+47+101 = 278 passed
+python -m build --outdir dist        -> wheel + sdist produits
+agrégat JUnit                       -> 278/0/0/0
+verdict                             -> PASS
+```
+
+C'est la reproduction la plus fidèle d'un job GitHub Actions qu'il soit possible de faire
+sans accès au dépôt : même point de départ (clone), même utilisateur (non privilégié),
+mêmes commandes (celles du YAML).
+
 INTERPRÉTATION
 - PostgreSQL 16 : tests d'intégration exécutés et verts sur Windows et sur Linux.
 - Suite Python complète : 278 passed, 0 failed, 0 skipped sur les deux plateformes.
