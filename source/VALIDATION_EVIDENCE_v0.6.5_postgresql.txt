@@ -343,6 +343,61 @@ vérification locale : il ne dépend ni du code Python, ni du YAML, mais de la v
 runner au moment de l'exécution. Il n'aurait été visible qu'à la première exécution
 distante — c'est-à-dire précisément ce que le blocage d'accès empêche.
 
+**Condition 8 — image du runner, et non image vierge.** Les rejeux précédents partaient
+d'une image `ubuntu:24.04` nue, puis installaient PostgreSQL par `apt`. La condition
+réelle est différente : l'image `ubuntu-24.04` de GitHub embarque **déjà PostgreSQL 16.16**
+(README `actions/runner-images`), le service `postgresql` y est **désactivé** et rien
+n'écoute sur 5432. L'étape `apt-get install` du workflow devient donc un no-op.
+
+Rejeu dans ces conditions exactes, utilisateur de job non privilégié avec `sudo` sans mot
+de passe :
+
+```
+psql (PostgreSQL) 16.16 (Ubuntu 16.16-0ubuntu0.24.04.1)   <- deja present
+service postgresql: non demarre (attendu)
+aucune ecoute sur 5432 (attendu)
+binaires PostgreSQL 16 OK (apt no-op)
+TOTAL tests=278 failures=0 errors=0 skipped=0
+RUNNER-IMAGE VERDICT: PASS
+```
+
+Détail qui compte : le harnais crée ses propres clusters éphémères (`initdb` + `pg_ctl`
+sur port Unix), il n'utilise pas le service système. Un service désactivé ne le gêne donc
+pas, et c'est vérifié plutôt que supposé.
+
+**Condition 9 — versions réellement résolues par `setup-python`.** L'image préinstalle
+Python 3.12.3 ; la matrice demande 3.13, que `setup-python` doit donc télécharger. Le
+manifeste officiel `actions/python-versions` fournit bien 3.13.18 (stable, linux-x64) et
+3.12.16 : aucune jambe de la matrice ne dépend d'une version absente.
+
+**Condition 10 — aucun artefact de test ne fuit dans le paquet livré.** L'ordre du
+workflow fait tourner `validate.sh` (qui crée `source/reports/`) **avant** `python -m build`.
+Question posée : ces rapports entrent-ils dans le sdist ou le wheel ? Mesuré en créant
+`reports/` avec 5 fichiers XML avant le build :
+
+```
+sdist : 76 entrees, aucune fuite
+wheel : 24 entrees, 11 data-files schema/docs, aucune fuite
+```
+
+`MANIFEST.in` n'inclut ni `reports` ni `*.xml` : le paquet publié reste propre.
+
+**Condition 11 — l'absence de PostgreSQL échoue, elle ne passe pas en silence.** Règle du
+projet : une donnée incertaine ne doit jamais produire un succès implicite. Vérifié par
+l'expérience inverse, `POLYRISK_PGBIN` pointant vers un répertoire inexistant avec
+`POLYRISK_REQUIRE_POSTGRES=1` :
+
+```
+pytest : 1 failed, 100 errors
+validate.sh exit=1
+E  Failed: PostgreSQL est obligatoire dans ce job mais indisponible :
+           binaires manquants : initdb, pg_ctl, psql
+```
+
+Le harnais appelle `pytest.fail` (et non `pytest.skip`) sous `POLYRISK_REQUIRE_POSTGRES=1`,
+et `validate.sh` propage le code de sortie. La CI ne peut donc pas afficher un vert
+trompeur si PostgreSQL manque.
+
 INTERPRÉTATION
 - PostgreSQL 16 : tests d'intégration exécutés et verts sur Windows et sur Linux.
 - Suite Python complète : 278 passed, 0 failed, 0 skipped sur les deux plateformes.
