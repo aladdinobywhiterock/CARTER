@@ -1,68 +1,38 @@
 {
-  "product": "POLYRISK",
-  "release": "0.6.5",
-  "release_type": "remediation_and_validation_package",
-  "created_date": "2026-12-11",
   "artifacts": {
-    "wheel": "dist/polyrisk_core-0.6.5-py3-none-any.whl",
-    "sdist": "dist/polyrisk_core-0.6.5.tar.gz",
     "migration": "source/schema/migrations/0063_crowd_column_privilege_minimisation.sql",
-    "validation_report": "source/REMEDIATION_REPORT_v0.6.5.md",
+    "sdist": "dist/polyrisk_core-0.6.5.tar.gz",
     "validation_evidence": "source/VALIDATION_EVIDENCE_v0.6.5.txt",
-    "validation_evidence_postgresql": "source/VALIDATION_EVIDENCE_v0.6.5_postgresql.txt"
+    "validation_evidence_postgresql": "source/VALIDATION_EVIDENCE_v0.6.5_postgresql.txt",
+    "validation_report": "source/REMEDIATION_REPORT_v0.6.5.md",
+    "wheel": "dist/polyrisk_core-0.6.5-py3-none-any.whl"
   },
+  "created_date": "2026-12-11",
   "environment_validated": {
-    "python": "3.12.10",
-    "pytest": "9.1.1",
     "hypothesis": "6.170.9",
-    "postgresql": "16.4 (Visual C++ build 1940, 64-bit)",
     "platform": "Windows",
+    "postgresql": "16.4 (Visual C++ build 1940, 64-bit)",
+    "pytest": "9.1.1",
+    "python": "3.12.10",
     "test_mode": "POLYRISK_REQUIRE_POSTGRES=1 (strict)"
   },
   "environment_validated_linux": {
-    "python": "3.12",
-    "pytest": "9.2.0",
     "hypothesis": "6.173.2",
     "numpy": "2.5.5",
-    "scipy": "1.18.1",
-    "postgresql": "16 (Ubuntu 24.04 packages)",
     "platform": "Ubuntu 24.04, x86_64, uid 0",
+    "postgresql": "16 (Ubuntu 24.04 packages)",
+    "pytest": "9.2.0",
+    "python": "3.12",
+    "scipy": "1.18.1",
     "test_mode": "POLYRISK_REQUIRE_POSTGRES=1 (strict), POLYRISK_JUNIT_DIR=reports"
   },
+  "product": "POLYRISK",
+  "release": "0.6.5",
+  "release_type": "remediation_and_validation_package",
   "validation": {
-    "python_tests_total": 278,
-    "python_tests_passed": 278,
-    "python_tests_failed": 0,
-    "python_tests_skipped": 0,
     "hypothesis_tests_executed": 2,
     "hypothesis_tests_skipped": 0,
-    "postgresql_tests_collected": 101,
-    "postgresql_tests_executed": 101,
-    "postgresql_tests_passed": 101,
-    "postgresql_ddl_applied_on_fresh_cluster": true,
-    "postgresql_migration_0063_idempotent": true,
-    "postgresql_owner_non_superuser": true,
-    "postgresql_concurrency_multi_session": "8 scenarios (dual submit, nonresponse race, submit/close race x3, duplicate anchor, RLS isolation)",
-    "postgresql_backup_restore": "pg_dump -Fc / pg_restore --exit-on-error round-trip on a fresh database",
-    "postgresql_subject_purge": "end-to-end: cascade delete, forecaster detachment, post-purge backup does not resurrect",
-    "wheel_isolated_install_smoke_test": "passed (import, categorical sampler, migration 0063 present in wheel)",
-    "validation_runner": "scripts/validate.sh 6/6 under Git Bash (Windows) and on Ubuntu 24.04",
-    "repository": {
-      "vcs": "git",
-      "branch": "main",
-      "dist_versioned": true,
-      "sums_entries": 23,
-      "clean_clone_verification": "23/23 checksums match, then validate.sh 278 passed / 0 skipped",
-      "workflow_path": ".github/workflows/ci.yml (repository root: GitHub only runs workflows at that path)",
-      "workflow_lint": "actionlint 1.7.7, exit 0",
-      "workflow_steps_replayed_locally": "Ubuntu 24.04 container, root user, exact CI steps: pip install -e '.[test]', build, validate.sh, JUnit aggregate = 278/0/0/0 PASS"
-    },
     "linux_validation": {
-      "runner": "scripts/validate.sh 6/6",
-      "tests_total": 278,
-      "tests_passed": 278,
-      "tests_failed": 0,
-      "tests_skipped": 0,
       "junit_reports": [
         "02-architecture-smoke-contrats.xml (63)",
         "03-golden-v06.xml (62)",
@@ -70,7 +40,15 @@
         "05-crossvalidation-reste.xml (47)",
         "06-postgresql-integration.xml (101)"
       ],
-      "posix_branch_exercised": "Unix socket, /var/tmp, su -s /bin/bash nobody as uid 0"
+      "not_covered_reason_remote_ci": "acces distant absent : le depot cible renvoie 404 pour le jeton disponible",
+      "posix_branch_exercised": "uid 1001 non root (comme un runner GitHub), clone git reel, bash -lc",
+      "python_313_leg": "Python 3.13.18, non root : 278 passed, build OK",
+      "runner": "scripts/validate.sh 6/6",
+      "tests_failed": 0,
+      "tests_passed": 278,
+      "tests_skipped": 0,
+      "tests_total": 278,
+      "workflow_replayed_from_clone": true
     },
     "not_covered": [
       "KMS/HSM integration (test ciphers only, DB-06)",
@@ -80,6 +58,38 @@
       "connection pooling",
       "throughput or load measurement (correctness concurrency only)"
     ],
-    "production_status": "NO_GO_PENDING_DATA_RIGHTS_G0_PRIVACY_G1_COMMERCIAL_G2_AND_RESIDUAL_RUNTIME_GAPS"
-  }
+    "postgresql_backup_restore": "pg_dump -Fc / pg_restore --exit-on-error round-trip on a fresh database",
+    "postgresql_concurrency_multi_session": "8 scenarios (dual submit, nonresponse race, submit/close race x3, duplicate anchor, RLS isolation)",
+    "postgresql_ddl_applied_on_fresh_cluster": true,
+    "postgresql_migration_0063_idempotent": true,
+    "postgresql_owner_non_superuser": true,
+    "postgresql_subject_purge": "end-to-end: cascade delete, forecaster detachment, post-purge backup does not resurrect",
+    "postgresql_tests_collected": 101,
+    "postgresql_tests_executed": 101,
+    "postgresql_tests_passed": 101,
+    "production_status": "NO_GO_PENDING_DATA_RIGHTS_G0_PRIVACY_G1_COMMERCIAL_G2_AND_RESIDUAL_RUNTIME_GAPS",
+    "python_tests_failed": 0,
+    "python_tests_passed": 278,
+    "python_tests_skipped": 0,
+    "python_tests_total": 278,
+    "repository": {
+      "branch": "main",
+      "clean_clone_verification": "23/23 checksums match, then validate.sh 278 passed / 0 skipped",
+      "dist_versioned": true,
+      "sums_entries": 23,
+      "vcs": "git",
+      "workflow_lint": "actionlint 1.7.7, exit 0",
+      "workflow_path": ".github/workflows/ci.yml (repository root: GitHub only runs workflows at that path)",
+      "workflow_steps_replayed_locally": "Ubuntu 24.04 container, root user, exact CI steps: pip install -e '.[test]', build, validate.sh, JUnit aggregate = 278/0/0/0 PASS"
+    },
+    "validation_runner": "scripts/validate.sh 6/6 under Git Bash (Windows) and on Ubuntu 24.04",
+    "wheel_isolated_install_smoke_test": "passed (import, categorical sampler, migration 0063 present in wheel)"
+  },
+  "workflow_actions_pinned": {
+    "actions/checkout": "3d3c42e5aac5ba805825da76410c181273ba90b1 (v7.0.1, node24)",
+    "actions/setup-python": "6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 (v7.1.0, node24)",
+    "actions/upload-artifact": "cf430e030ddbb5b0abf93d22962f4752f3646cd9 (v7.0.2, node24)"
+  },
+  "workflow_actions_runtime_note": "actions/runner v2.339.0 (2026-12-10) supprime le node20 embarque : les actions en node20 (checkout v4, setup-python v5, upload-artifact v4) ne sont plus servies.",
+  "workflow_lint": "actionlint 1.7.7 + shellcheck 0.10.0, exit 0"
 }

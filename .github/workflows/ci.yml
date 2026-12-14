@@ -3,6 +3,13 @@ name: POLYRISK Core CI
 # Ce fichier vit à la racine du depot : GitHub n'execute que les workflows
 # presents dans .github/workflows/ a la racine. Le projet Python reste sous
 # source/, et chaque etape s'y place via working-directory.
+#
+# Les actions sont epinglees par SHA de commit, pas par tag : un tag peut etre
+# redeplace, un SHA non. La version lisible est en commentaire.
+#
+# Pourquoi node24 : le runner actions/runner v2.339.0 (2026-12-10) a supprime
+# le node20 embarque. Les actions en node20 (checkout v4, setup-python v5,
+# upload-artifact v4) ne sont plus servies par le runtime du runner.
 
 on:
   push:
@@ -39,7 +46,7 @@ jobs:
 
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - name: Install PostgreSQL 16 server binaries
         run: |
@@ -50,7 +57,7 @@ jobs:
           test -x "$POLYRISK_PGBIN/psql"
 
       - name: Set up Python
-        uses: actions/setup-python@v5
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: ${{ matrix.python }}
           cache: pip
@@ -76,7 +83,7 @@ jobs:
 
       - name: Upload test and build evidence
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: polyrisk-ci-python-${{ matrix.python }}
           path: |

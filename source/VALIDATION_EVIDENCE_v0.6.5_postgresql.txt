@@ -309,6 +309,40 @@ Vérifications : `shellcheck -S style` exit 0 ; exécution réelle avec
 dans ce dossier, aucun rapport parasite ailleurs. Le cas « tableau vide sous `set -u` »
 est sûr en bash 5.3 (aucun argument ajouté).
 
+**Condition 7 — runtime Node des actions (défaut réel, corrigé).** Le workflow épinglait
+`checkout@v4`, `setup-python@v5`, `upload-artifact@v4`. Ces trois majeures déclarent
+`runs.using: node20` (vérifié dans leur `action.yml`). Or `actions/runner` v2.339.0,
+publié le 2026-12-10, contient le changement « chore(runner): remove bundled node20 »
+(PR #4836). Le runtime node20 n'est donc plus embarqué par le runner.
+
+Versions courantes relevées via l'API GitHub le 2026-12-14 :
+
+```
+actions/checkout        v7.0.1   (2026-07-20)   runs.using: node24
+actions/setup-python    v7.1.0   (2026-10-22)   runs.using: node24
+actions/upload-artifact v7.0.2   (2026-10-07)   runs.using: node24
+```
+
+Les entrées utilisées ont été revérifiées une par une dans les `action.yml` v7 :
+`python-version`, `cache`, `cache-dependency-path` existent toujours ;
+`upload-artifact` conserve `name`, `path`, `if-no-files-found` et `archive` vaut `true`
+par défaut ; `checkout` conserve `fetch-depth` et `persist-credentials`.
+L'input `pip-install` de `setup-python` a été **supprimé** en v7 — non utilisé ici.
+
+Migration faite, et épinglée par SHA de commit plutôt que par tag (un tag peut être
+redéplacé, un SHA non) :
+
+```
+actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1        # v7.0.1
+actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0    # v7.1.0
+actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+```
+
+`actionlint` reste à exit 0 après migration. Ce défaut était invisible à toute
+vérification locale : il ne dépend ni du code Python, ni du YAML, mais de la version du
+runner au moment de l'exécution. Il n'aurait été visible qu'à la première exécution
+distante — c'est-à-dire précisément ce que le blocage d'accès empêche.
+
 INTERPRÉTATION
 - PostgreSQL 16 : tests d'intégration exécutés et verts sur Windows et sur Linux.
 - Suite Python complète : 278 passed, 0 failed, 0 skipped sur les deux plateformes.

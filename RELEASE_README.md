@@ -50,10 +50,13 @@ Lire impérativement `source/MIGRATION_GUIDE_v0.6.5.md`. La migration `0063_crow
   couvre 23 fichiers ; dans un clone propre, 23/23 empreintes concordent puis
   `validate.sh` repasse 278/278.
 - CI GitHub Actions : workflow à la racine `.github/workflows/ci.yml` (seul chemin que GitHub
-  exécute), `actionlint 1.7.7` sans erreur, étapes rejouées à l'identique en root et en
-  non-root, Python 3.12 et 3.13, et depuis un **clone réel** en non-root : build et 278 tests
-  verts. `source/scripts/validate.sh` est indexé exécutable (`100755`) — sans ce bit, la CI
-  échouait sur `Permission denied` avant le premier test.
+  exécute), `actionlint 1.7.7` + `shellcheck 0.10.0` sans erreur, étapes rejouées à
+  l'identique en root et en non-root, Python 3.12 et 3.13, et depuis un **clone réel** en
+  non-root : build et 278 tests verts. `source/scripts/validate.sh` est indexé exécutable
+  (`100755`) — sans ce bit, la CI échouait sur `Permission denied` avant le premier test.
+  Actions épinglées par SHA sur leur runtime node24 (checkout v7.0.1, setup-python v7.1.0,
+  upload-artifact v7.0.2) : `actions/runner` v2.339.0 du 2026-12-10 a retiré le node20
+  embarqué, rendant les majeures précédentes inopérantes.
 - Non couvert à ce stade : intégration KMS/HSM (DB-06), stockage objet WORM (DB-05),
   migration rejouée sur un dump client réel avec grants historiques, pooling de connexions,
   et **run du workflow sur l'infrastructure GitHub** : le dépôt distant renvoie 404 pour le
