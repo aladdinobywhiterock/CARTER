@@ -40,17 +40,23 @@ Lire impérativement `source/MIGRATION_GUIDE_v0.6.5.md`. La migration `0063_crow
   restitués ; purge d'un sujet de bout en bout, y compris après restauration d'une
   sauvegarde post-purge (DB-09).
 - Portabilité prouvée : le même `scripts/validate.sh` donne 278 passed / 0 skipped sur
-  Windows (branche TCP loopback) et sur Ubuntu 24.04 réel (branche POSIX, socket Unix,
-  `su nobody`). Le runner produit des rapports JUnit que la CI téléverse ; les deux
-  plateformes produisent le même jeu de 5 rapports (63 + 62 + 5 + 47 + 101 = 278).
+  Windows (branche TCP loopback), sur Ubuntu 24.04 réel (branche POSIX, socket Unix,
+  `su nobody`) et sur Ubuntu 24.04 avec un utilisateur **non root**, qui est la condition
+  réelle d'un runner GitHub. Le runner produit des rapports JUnit que la CI téléverse ; les
+  trois exécutions produisent le même jeu de 5 rapports (63 + 62 + 5 + 47 + 101 = 278).
 - Le wheel reconstruit a été installé hors du dépôt et importé : version 0.6.5, échantillonneur
   catégoriel conforme, migration 0063 présente dans `data/share/polyrisk/schema/migrations`.
 - Livraison reproductible : dépôt git initialisé (`main`), `dist/` versionné, `SHA256SUMS.txt`
-  couvre 22 fichiers ; dans un clone propre, 22/22 empreintes concordent puis
+  couvre 23 fichiers ; dans un clone propre, 23/23 empreintes concordent puis
   `validate.sh` repasse 278/278.
+- CI GitHub Actions : workflow à la racine `.github/workflows/ci.yml` (seul chemin que GitHub
+  exécute), `actionlint 1.7.7` sans erreur, étapes rejouées à l'identique en root et en
+  non-root avec build et 278 tests verts.
 - Non couvert à ce stade : intégration KMS/HSM (DB-06), stockage objet WORM (DB-05),
   migration rejouée sur un dump client réel avec grants historiques, pooling de connexions,
-  exécution du workflow GitHub Actions à distance.
+  et **run du workflow sur l'infrastructure GitHub** : le dépôt distant renvoie 404 pour le
+  jeton disponible, donc aucun run distant n'a eu lieu. La reproduction locale des étapes ne
+  vaut pas preuve de run distant.
 - Aucun statut de certification production n'est revendiqué. Les portes G0, G1 et G2 restent fermées ; production = NO-GO.
 
 Voir `source/VALIDATION_EVIDENCE_v0.6.5_postgresql.txt` (runtime PostgreSQL),

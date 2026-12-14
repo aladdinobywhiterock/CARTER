@@ -182,9 +182,57 @@ Le même total que sous Windows sur la même révision source prouve que le harn
 portable : les deux branches (TCP loopback Windows, socket Unix POSIX) produisent le
 même verdict.
 
+### 14.9 Conditions réelles d'un runner GitHub (14/12/2026)
+
+Deux conditions propres à un runner GitHub n'avaient jamais été exercées, et une seule
+des deux est confortable.
+
+**Condition 1 — utilisateur non root.** Le conteneur Ubuntu 24.04 a été exécuté en root,
+ce qui emprunte `su nobody`. Un vrai runner tourne sous un utilisateur non privilégié et
+emprunte la branche `bash -lc`. Cette branche a été exercée séparément :
+
+```
+utilisateur runner (uid 1001), dépôt sous /home/runner/repo, projet dans source/
+python -m pip install -e '.[test]'  -> ok
+./scripts/validate.sh               -> 63 + 62 + 5 + 47 + 101 = 278 passed
+python -m build --outdir dist       -> wheel + sdist produits
+agrégat JUnit                       -> 278 tests, 0 failure, 0 error, 0 skipped
+verdict                             -> PASS
+```
+
+Les deux branches POSIX (root via `su nobody`, non-root directe) et la branche Windows
+donnent donc le même verdict sur la même révision.
+
+**Condition 2 — emplacement du workflow.** GitHub n'exécute que les fichiers présents dans
+`.github/workflows/` **à la racine** du dépôt. Le workflow livré plus tôt était sous
+`source/.github/workflows/ci.yml` : il n'aurait jamais été déclenché, et ses étapes
+(`pip install -e '.[test]'`, `./scripts/validate.sh`) supposaient en plus une racine de
+projet. Le fichier a été déplacé à la racine avec `working-directory: source`, et le
+doublon mort supprimé pour éviter deux configurations divergentes.
+
+**Défauts d'étape trouvés en rejouant le workflow à l'identique.** Le rejeu a révélé un
+échec réel que le lint ne pouvait pas voir :
+
+```
+python -c "from setuptools import build_meta; ..."  -> ModuleNotFoundError: No module named 'setuptools'
+```
+
+`setuptools` n'est pas garanti dans l'environnement d'exécution après un `pip install -e`.
+Le workflow installe désormais `build` et utilise `python -m build`. Vérifications :
+`actionlint 1.7.7` exit 0 sur le fichier à la racine, puis rejeu complet des étapes dans
+Ubuntu 24.04 en root et en non-root, build compris.
+
+**Non exécuté.** Aucun run sur l'infrastructure GitHub. Le dépôt cible
+`https://github.com/aladdinobywhiterock/CARTER.git` renvoie 404 pour le seul jeton
+disponible (compte `Vronnie1990`, portées `repo`/`workflow`/`gist`), ce qui signifie
+« inexistant ou inaccessible », pas « autorisé ». Aucune écriture n'a donc été tentée.
+Tout ce qui précède est une reproduction locale des étapes, pas une preuve de run distant.
+
 INTERPRÉTATION
 - PostgreSQL 16 : tests d'intégration exécutés et verts sur Windows et sur Linux.
 - Suite Python complète : 278 passed, 0 failed, 0 skipped sur les deux plateformes.
+- CI GitHub Actions : étapes reproduites à l'identique en root et en non-root, workflow
+  linté et placé au bon chemin ; **run distant non exécuté** faute d'accès au dépôt.
 - Artefacts reconstruits APRÈS les ajouts de tests, puis rejoués (voir SHA256SUMS.txt).
   Les deux fichiers de test ajoutés sont dans le sdist.
 - Les portes G0 (droits de données), G1 (légalité des données privées) et G2 (lancement
