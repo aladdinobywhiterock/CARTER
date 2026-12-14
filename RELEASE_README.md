@@ -1,7 +1,8 @@
 # POLYRISK v0.6.5 — package corrigé et preuves de validation
 
 Ce paquet contient :
-- `source/` : code Python, schémas SQL, migration 0063, tests, CI et documentation ;
+- `source/` : code Python, schémas SQL, migration 0063, tests et documentation ;
+- `.github/workflows/ci.yml` : CI GitHub Actions, à la racine car GitHub n'exécute que ce chemin ;
 - `dist/` : wheel Python et source distribution (sdist) ;
 - `SHA256SUMS.txt` : empreintes des artefacts de livraison et de la migration.
 

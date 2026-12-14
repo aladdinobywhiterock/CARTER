@@ -1,5 +1,9 @@
 name: POLYRISK Core CI
 
+# Ce fichier vit à la racine du depot : GitHub n'execute que les workflows
+# presents dans .github/workflows/ a la racine. Le projet Python reste sous
+# source/, et chaque etape s'y place via working-directory.
+
 on:
   push:
     branches: [main, master]
@@ -22,6 +26,10 @@ jobs:
       fail-fast: false
       matrix:
         python: ["3.12", "3.13"]
+
+    defaults:
+      run:
+        working-directory: source
 
     env:
       TZ: UTC
@@ -46,12 +54,13 @@ jobs:
         with:
           python-version: ${{ matrix.python }}
           cache: pip
-          cache-dependency-path: pyproject.toml
+          cache-dependency-path: source/pyproject.toml
 
       - name: Install package and complete test dependencies
         run: |
           python -m pip install --upgrade pip
           python -m pip install -e '.[test]'
+          python -m pip install build
           python -m pip check
 
       - name: Compile and run all checks (PostgreSQL is mandatory)
@@ -61,11 +70,7 @@ jobs:
 
       - name: Build distributable wheel and source archive
         run: |
-          python -m pip wheel . --no-deps --wheel-dir dist
-          python - <<'PY'
-          from setuptools import build_meta
-          build_meta.build_sdist('dist')
-          PY
+          python -m build --outdir dist
           test -n "$(find dist -maxdepth 1 -name '*.whl' -print -quit)"
           test -n "$(find dist -maxdepth 1 -name '*.tar.gz' -print -quit)"
 
@@ -75,8 +80,7 @@ jobs:
         with:
           name: polyrisk-ci-python-${{ matrix.python }}
           path: |
-            dist/*.whl
-            dist/*.tar.gz
-            reports/*.xml
-            .pytest_cache/**
+            source/dist/*.whl
+            source/dist/*.tar.gz
+            source/reports/*.xml
           if-no-files-found: ignore

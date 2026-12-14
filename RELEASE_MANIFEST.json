@@ -50,10 +50,12 @@
     "repository": {
       "vcs": "git",
       "branch": "main",
-      "initial_commit": "135413c",
       "dist_versioned": true,
-      "sums_entries": 22,
-      "clean_clone_verification": "22/22 checksums match, then validate.sh 278 passed / 0 skipped"
+      "sums_entries": 23,
+      "clean_clone_verification": "23/23 checksums match, then validate.sh 278 passed / 0 skipped",
+      "workflow_path": ".github/workflows/ci.yml (repository root: GitHub only runs workflows at that path)",
+      "workflow_lint": "actionlint 1.7.7, exit 0",
+      "workflow_steps_replayed_locally": "Ubuntu 24.04 container, root user, exact CI steps: pip install -e '.[test]', build, validate.sh, JUnit aggregate = 278/0/0/0 PASS"
     },
     "linux_validation": {
       "runner": "scripts/validate.sh 6/6",

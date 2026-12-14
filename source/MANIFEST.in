@@ -4,4 +4,3 @@ include *.txt
 recursive-include schema *.sql
 recursive-include scripts *.sh
 recursive-include tests *.py *.sql
-recursive-include .github/workflows *.yml
