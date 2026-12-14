@@ -228,6 +228,29 @@ disponible (compte `Vronnie1990`, portées `repo`/`workflow`/`gist`), ce qui sig
 « inexistant ou inaccessible », pas « autorisé ». Aucune écriture n'a donc été tentée.
 Tout ce qui précède est une reproduction locale des étapes, pas une preuve de run distant.
 
+**Condition 3 — jambe Python 3.13 de la matrice.** La matrice CI déclare
+`["3.12", "3.13"]` et seule 3.12 avait été exercée. La jambe 3.13 a été rejouée à
+l'identique, en non-root, sous Ubuntu 24.04 :
+
+```
+Python 3.13.18, numpy 2.5.5, scipy 1.18.1
+pip install -e '.[test]'  -> ok
+./scripts/validate.sh     -> 63 + 62 + 5 + 47 + 101 = 278 passed
+python -m build           -> polyrisk_core-0.6.5-py3-none-any.whl + .tar.gz
+agrégat JUnit             -> 278 tests, 0 failure, 0 error, 0 skipped
+verdict                   -> PASS
+```
+
+Les deux jambes de la matrice produisent le même verdict, sur les deux comptes
+d'utilisateur possibles. Le workflow n'est donc pas seulement bien placé et bien linté :
+chacune de ses combinaisons a été exécutée au moins une fois.
+
+**Identité des comptes.** Vérification faite : `Vronnie1990` (id 346357829) et
+`aladdinobywhiterock` (id 348389390) sont deux comptes distincts. Le second n'a aucun
+dépôt public, aucune organisation. Le jeton ne voit que `Vronnie1990/al-aggregator` et
+`Vronnie1990/al-api`. Aucune variante de nom (`CARTER`, `carter`, `polyrisk`, …) n'existe
+sous l'un ou l'autre compte. Le dépôt distant n'a donc probablement jamais été créé.
+
 INTERPRÉTATION
 - PostgreSQL 16 : tests d'intégration exécutés et verts sur Windows et sur Linux.
 - Suite Python complète : 278 passed, 0 failed, 0 skipped sur les deux plateformes.
