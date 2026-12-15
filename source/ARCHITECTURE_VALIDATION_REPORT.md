@@ -379,5 +379,5 @@ Ce rapport a été rédigé sur l'archive v0.6 avant que PostgreSQL 16 ne soit d
 
 - Les couches applicatives (API, UI, adapters, LLM) ne sont pas dans l'archive : la validation end-to-end reste impossible et `ARCH-01` reste ouverte.
 - `polyrisk.subject_id` reste un GUC modifiable par tout rôle capable d'exécuter du SQL : l'isolation dépend de l'identité de connexion, non d'une barrière DB. `SEC-02` reste partielle.
-- Le rapport recommandait d'exécuter les quatre commandes « dans une image CI propre et enregistrées comme artefact de build ». C'est fait dans un conteneur Ubuntu 24.04 avec rapports JUnit conservés, et le workflow GitHub Actions a tourné à distance le 15/12/2026 : trois runs verts sur `main` (49540780073, 49542181178, 49542971039), 2 jambes Python 3.12/3.13 × 278/0/0/0.
+- Le rapport recommandait d'exécuter les quatre commandes « dans une image CI propre et enregistrées comme artefact de build ». C'est fait dans un conteneur Ubuntu 24.04 avec rapports JUnit conservés, et le workflow GitHub Actions a tourné à distance le 15/12/2026 : quatre runs verts sur `main` (49540780073, 49542181178, 49542971039, 49549373312), 2 jambes Python 3.12/3.13 × 278/0/0/0.
 - Production : **NO-GO** maintenu, pour les portes G0/G1/G2 et non plus pour défaut d'exécution SQL.

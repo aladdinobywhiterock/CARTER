@@ -137,9 +137,9 @@ PROPRIÉTÉS HYPOTHESIS (nouveau — sorties du statut « non exécuté »)
 - Aucun skip : 0 skipped sur les 278 tests.
 
 LIMITES QUI RESTENT OUVERTES
-- Workflow GitHub Actions : **exécuté à distance le 15/12/2026** — trois runs verts sur `main`
-  (49540780073, 49542181178, 49542971039), 2 jambes Python 3.12/3.13 × 278/0/0/0 chacun ;
-  voir la section « Run distant » ci-dessous.
+- Workflow GitHub Actions : **exécuté à distance le 15/12/2026** — quatre runs verts sur `main`
+  (49540780073, 49542181178, 49542971039, 49549373312), 2 jambes Python 3.12/3.13 ×
+  278/0/0/0 chacun ; voir la section « Runs distants » ci-dessous.
 - KMS/HSM : ciphers de test uniquement, aucune intégration réelle (DB-06 ouverte).
   La purge teste la base, pas la destruction cryptographique dans un HSM.
 - Stockage objet WORM/Object Lock (DB-05) : non branché.
@@ -241,12 +241,13 @@ Deux commits documentaires ont ensuite été poussés sur `main`, chacun suivi d
 
 ```
 49542181178  commit 1ca0cf2347c73a19f905c8be6ffc0dde8443b399  success  (2 jobs)
-49542971039  commit 37d6a4f8a2e2b40a72082b4548371ef280a82486  success  (2 jobs)  <- HEAD de main
+49542971039  commit 37d6a4f8a2e2b40a72082b4548371ef280a82486  success  (2 jobs)
+49549373312  commit 641abb0424b1861de43ee4adba5302b63778f1d8  success  (2 jobs)  <- HEAD de main
 ```
 
-Pour chacun des trois runs, les deux paquets d'artefacts ont été téléchargés et leurs
+Pour chacun des quatre runs, les deux paquets d'artefacts ont été téléchargés et leurs
 5 rapports JUnit agrégés : **278 tests, 0 échec, 0 erreur, 0 ignoré sur chaque jambe**.
-Les SHA-256 des six ZIP téléchargés sont identiques aux `digest` publiés par l'API GitHub :
+Les SHA-256 des huit ZIP téléchargés sont identiques aux `digest` publiés par l'API GitHub :
 
 | Run | Job | Artefact | SHA-256 vérifié |
 |---|---|---|---|
@@ -256,9 +257,11 @@ Les SHA-256 des six ZIP téléchargés sont identiques aux `digest` publiés par
 | 49542181178 | Python 3.12 | 16880258998 | `4b98da4a…98a960ead` |
 | 49542971039 | Python 3.12 | 16881236340 | `94e0520c…6e6a0d8e2` |
 | 49542971039 | Python 3.13 | 16881181569 | `b5439c16…bb5a353ee` |
+| 49549373312 | Python 3.12 | 16883911379 | `1350e186…c2ec802a` |
+| 49549373312 | Python 3.13 | 16885550235 | `d6cd7a22…56dee43c9` |
 
-Soit 6 exécutions complètes du jeu de 278 tests (3 runs × 2 versions Python), et non
-1 668 tests distincts. Les runs confirment aussi que les actions épinglées en node24
+Soit 8 exécutions complètes du jeu de 278 tests (4 runs × 2 versions Python), et non
+2 224 tests distincts. Les runs confirment aussi que les actions épinglées en node24
 fonctionnent sur le runner réellement déployé (`2.338.2`).
 
 **Condition 3 — jambe Python 3.13 de la matrice.** La matrice CI déclare
@@ -283,7 +286,7 @@ chacune de ses combinaisons a été exécutée au moins une fois.
 pas au moment des rondes 1 à 3 (404 pour le jeton disponible). Le 15/12/2026, le dépôt
 `aladdinobywhiterock/CARTER` a été créé, `Vronnie1990` y a été invité comme collaborateur,
 l'invitation acceptée (HTTP 204) et le droit `push` confirmé par l'API (`permissions.push=true`),
-ce qui a permis les runs distants 49540780073, 49542181178 et 49542971039.
+ce qui a permis les runs distants 49540780073, 49542181178, 49542971039 et 49549373312.
 
 **Condition 4 — bit exécutable de `validate.sh` (défaut réel, corrigé).** Le workflow
 appelle `./scripts/validate.sh`, une exécution directe qui exige le bit `x`. Le fichier
