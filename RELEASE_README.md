@@ -58,13 +58,24 @@ Lire impérativement `source/MIGRATION_GUIDE_v0.6.5.md`. La migration `0063_crow
   upload-artifact v7.0.2) : `actions/runner` v2.339.0 du 2026-12-10 retire le node20
   embarqué (PR #4836), rendant les majeures précédentes inopérantes une fois déployé ; la
   migration prépare donc aussi cette échéance.
-- CI GitHub Actions **réellement exécutée** sur `https://github.com/aladdinobywhiterock/CARTER`
-  (run 49540780073, déclenché par le push de `main`, conclusion `success`) : deux jobs
-  « Python 3.12 + PostgreSQL 16 » et « Python 3.13 + PostgreSQL 16 », 11 étapes chacun,
-  runner `2.338.2`, image `ubuntu-24.04`. Chaque job téléverse un paquet d'artefacts
-  (wheel, sdist, 5 rapports JUnit) ; l'agrégat des rapports donne **278 tests, 0 échec,
-  0 erreur, 0 ignoré sur chacune des deux jambes**. Python 3.13.18 a été résolu par
-  `setup-python`, PostgreSQL 16.16 était déjà présent sur l'image.
+- CI GitHub Actions **réellement exécutée** sur `https://github.com/aladdinobywhiterock/CARTER`,
+  sur `main` : **trois runs verts**, chacun avec les deux jobs « Python 3.12 + PostgreSQL 16 »
+  et « Python 3.13 + PostgreSQL 16 » (11 étapes), runner `2.338.2`, image `ubuntu-24.04` :
+  - run [49540780073](https://github.com/aladdinobywhiterock/CARTER/actions/runs/49540780073),
+    commit `69c96fb`, `success` ;
+  - run [49542181178](https://github.com/aladdinobywhiterock/CARTER/actions/runs/49542181178),
+    commit `1ca0cf2`, `success` ;
+  - run [49542971039](https://github.com/aladdinobywhiterock/CARTER/actions/runs/49542971039),
+    commit `37d6a4f` (HEAD de `main`), `success`.
+
+  Chaque job téléverse un paquet d'artefacts (wheel, sdist, 5 rapports JUnit) ; l'agrégat des
+  rapports donne **278 tests, 0 échec, 0 erreur, 0 ignoré sur chacune des deux jambes**, pour
+  les six artefacts (3 runs × 2 versions Python = 6 exécutions complètes du jeu de 278 tests,
+  pas 1 668 tests distincts). Les SHA-256 des six ZIP téléchargés correspondent aux digests
+  publiés par GitHub (`validation.remote_ci.runs` dans `RELEASE_MANIFEST.json`). Python 3.13.18
+  a été résolu par `setup-python`, PostgreSQL 16.16 était déjà présent sur l'image.
+  Tout push sur `main` déclenche un nouveau run sur le SHA poussé ; la page
+  `https://github.com/aladdinobywhiterock/CARTER/actions` en liste l'historique.
 - Non couvert à ce stade : intégration KMS/HSM (DB-06), stockage objet WORM (DB-05),
   migration rejouée sur un dump client réel avec grants historiques, pooling de connexions,
   et mesure de débit/charge.

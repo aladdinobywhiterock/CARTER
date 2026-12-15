@@ -61,23 +61,62 @@
       "repository": "https://github.com/aladdinobywhiterock/CARTER",
       "event": "push",
       "branch": "main",
-      "run_id": 49540780073,
-      "run_url": "https://github.com/aladdinobywhiterock/CARTER/actions/runs/49540780073",
+      "head_sha": "37d6a4f8a2e2b40a72082b4548371ef280a82486",
       "conclusion": "success",
       "runner_version": "2.338.2",
-      "jobs": [
-        "Python 3.13 + PostgreSQL 16 : success (11 steps, 3m16s)",
-        "Python 3.12 + PostgreSQL 16 : success (11 steps, 3m11s)"
-      ],
-      "artifacts": [
-        "polyrisk-ci-python-3.12 (318081 bytes) : 278/0/0/0",
-        "polyrisk-ci-python-3.13 (317855 bytes) : 278/0/0/0"
-      ],
-      "junit_aggregate_both_legs": "278 tests, 0 failure, 0 error, 0 skipped",
       "runner_image": "ubuntu-24.04 (image GitHub hostee)",
       "python_313_resolved": "3.13.18 (telecharge par setup-python)",
       "postgresql": "16.16-1.pgdg24.04+1 (image runner, deja installe)",
-      "evidence": "pg_verify/remote_artifacts/*/reports/*.xml (2 jambes), pg_verify/remote_ci_bilan.json, pg_verify/remote_ci_logs/, pg_verify/aggregate_remote.py"
+      "junit_aggregate_both_legs": "278 tests, 0 failure, 0 error, 0 skipped par job",
+      "runs": [
+        {
+          "run_id": 49540780073,
+          "run_url": "https://github.com/aladdinobywhiterock/CARTER/actions/runs/49540780073",
+          "head_sha": "69c96fb6407fa37b35efd945a959463a66629846",
+          "conclusion": "success",
+          "jobs": [
+            "Python 3.12 + PostgreSQL 16 : success, 11 steps, 3m11s",
+            "Python 3.13 + PostgreSQL 16 : success, 11 steps, 3m16s"
+          ],
+          "artifacts": [
+            "polyrisk-ci-python-3.12 (id 16879927942, 318081 bytes, sha256 6f300a2faf0d3243aee7f69666cc19a81fb6c021bd92d6483d512d0700097466) : 278/0/0/0",
+            "polyrisk-ci-python-3.13 (id 16879783354, 317855 bytes, sha256 1db6e2c5881d315a7fecaa216fd87394f49e02938ae8733f736f0c21288abc62) : 278/0/0/0"
+          ]
+        },
+        {
+          "run_id": 49542181178,
+          "run_url": "https://github.com/aladdinobywhiterock/CARTER/actions/runs/49542181178",
+          "head_sha": "1ca0cf2347c73a19f905c8be6ffc0dde8443b399",
+          "conclusion": "success",
+          "jobs": [
+            "Python 3.12 + PostgreSQL 16 : success",
+            "Python 3.13 + PostgreSQL 16 : success"
+          ],
+          "artifacts": [
+            "polyrisk-ci-python-3.12 (id 16880258998, 318108 bytes, sha256 4b98da4a236f12fccd0b371a2819995c826a78368781c737562af5498a960ead) : 278/0/0/0",
+            "polyrisk-ci-python-3.13 (id 16880747132, 318355 bytes, sha256 561b20fec0032b9b6fd01385e4fc23d1afca371a1a7bb6e9af0450c8908fd3ca) : 278/0/0/0"
+          ]
+        },
+        {
+          "run_id": 49542971039,
+          "run_url": "https://github.com/aladdinobywhiterock/CARTER/actions/runs/49542971039",
+          "head_sha": "37d6a4f8a2e2b40a72082b4548371ef280a82486",
+          "conclusion": "success",
+          "jobs": [
+            "Python 3.12 + PostgreSQL 16 : success",
+            "Python 3.13 + PostgreSQL 16 : success"
+          ],
+          "artifacts": [
+            "polyrisk-ci-python-3.12 (id 16881236340, 318162 bytes, sha256 94e0520c1bd53557778c58b3b6a21bcf7189fe3dff129379a8f670e2e6a0d8e2) : 278/0/0/0",
+            "polyrisk-ci-python-3.13 (id 16881181569, 318311 bytes, sha256 b5439c16b8be5ef1085292aaa03dfb17a903ef386bb9702860b21b8bb5a353ee) : 278/0/0/0"
+          ]
+        }
+      ],
+      "runs_verified": 3,
+      "test_executions": "6 executions completes du jeu de 278 tests (3 runs x 2 versions Python), pas 1668 tests distincts",
+      "note_on_head": "Tout push sur main declenche un run sur le SHA pousse. Les trois runs ci-dessus sont les runs verifies ; le commit qui ajoute cette mention declenche lui-meme un run supplementaire, meme workflow, consultable sur https://github.com/aladdinobywhiterock/CARTER/actions",
+      "evidence": "pg_verify/remote_artifacts/*/reports/*.xml, pg_verify/remote_artifacts_final/*/reports/*.xml (2 jambes), pg_verify/remote_ci_bilan.json, pg_verify/remote_ci_logs/, pg_verify/aggregate_remote.py",
+      "artifact_digest_check": "SHA-256 de chaque ZIP telecharge identique au champ digest de l'API GitHub (6/6)"
     },
     "postgresql_backup_restore": "pg_dump -Fc / pg_restore --exit-on-error round-trip on a fresh database",
     "postgresql_concurrency_multi_session": "8 scenarios (dual submit, nonresponse race, submit/close race x3, duplicate anchor, RLS isolation)",
