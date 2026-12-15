@@ -70,7 +70,8 @@ Lire impérativement `source/MIGRATION_GUIDE_v0.6.5.md`. La migration `0063_crow
   - run [49549373312](https://github.com/aladdinobywhiterock/CARTER/actions/runs/49549373312),
     commit `641abb0` (commit documentaire listant ces runs), `success` ;
   - run [49550530039](https://github.com/aladdinobywhiterock/CARTER/actions/runs/49550530039),
-    commit `a5403c5` (HEAD de `main`), `success`.
+    commit `a5403c5`, `success` (dernier commit vérifié à la rédaction de ce fichier ; le
+    commit qui porte cette mise à jour est lui-même validé par le même workflow).
 
   Chaque job téléverse un paquet d'artefacts (wheel, sdist, 5 rapports JUnit) ; l'agrégat des
   rapports donne **278 tests, 0 échec, 0 erreur, 0 ignoré sur chacune des deux jambes**, pour

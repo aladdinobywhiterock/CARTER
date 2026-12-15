@@ -150,7 +150,7 @@
       ],
       "runs_verified": 5,
       "test_executions": "10 executions completes du jeu de 278 tests (5 runs x 2 versions Python), pas 2780 tests distincts",
-      "note_on_head": "Le workflow se declenche a chaque push sur main, sur le SHA pousse ; concurrency.cancel-in-progress annule un run en cours si un push plus recent arrive sur main. head_sha_last_verified est le SHA du dernier commit dont le run a ete verifie au moment de la redaction ; le commit qui porte cette mise a jour est lui-meme valide par le workflow, et un push ulterieur declenche le meme workflow sur le nouveau SHA. Historique : https://github.com/aladdinobywhiterock/CARTER/actions",
+      "note_on_head": "Le workflow se declenche a chaque push sur main, sur le SHA pousse ; concurrency.cancel-in-progress annule un run en cours si un push plus recent arrive sur main. head_sha_last_verified est le SHA du dernier commit dont le run a ete verifie au moment de la redaction ; le commit qui porte cette mise a jour est lui-meme valide par le workflow, et un push ulterieur declenche le meme workflow sur le nouveau SHA. Aucun fichier du dossier ne qualifie un commit de HEAD : la liste des runs est un instantane date, l'historique exhaustif est sur https://github.com/aladdinobywhiterock/CARTER/actions",
       "evidence": "pg_verify/remote_artifacts/*/reports/*.xml, pg_verify/remote_artifacts_final/*/reports/*.xml, pg_verify/remote_artifacts_audit/*/reports/*.xml, pg_verify/remote_artifacts_head/*/reports/*.xml, pg_verify/remote_ci_bilan.json, pg_verify/remote_ci_logs/, pg_verify/aggregate_remote.py",
       "artifact_digest_check": "SHA-256 de chaque ZIP telecharge identique au champ digest de l'API GitHub (10/10)"
     },

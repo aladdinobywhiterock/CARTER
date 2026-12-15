@@ -243,7 +243,7 @@ Quatre commits documentaires ont ensuite été poussés sur `main`, chacun suivi
 49542181178  commit 1ca0cf2347c73a19f905c8be6ffc0dde8443b399  success  (2 jobs)
 49542971039  commit 37d6a4f8a2e2b40a72082b4548371ef280a82486  success  (2 jobs)
 49549373312  commit 641abb0424b1861de43ee4adba5302b63778f1d8  success  (2 jobs)
-49550530039  commit a5403c5fba4229c1f1c92237e064dfcd056995e1  success  (2 jobs)  <- HEAD de main
+49550530039  commit a5403c5fba4229c1f1c92237e064dfcd056995e1  success  (2 jobs)  <- dernier commit verifie a la redaction
 ```
 
 Le run `49550432564` (commit `f246a77`) a été **annulé** (`conclusion=cancelled`) : le workflow
