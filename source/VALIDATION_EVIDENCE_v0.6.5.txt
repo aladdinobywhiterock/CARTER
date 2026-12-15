@@ -66,12 +66,18 @@ INTERPRÉTATION
   VALIDATION_EVIDENCE_v0.6.5_postgresql.txt.
   Le présent journal reste la trace fidèle de l'environnement de préparation, où PostgreSQL
   était effectivement absent.
-- Le workflow GitHub Actions n'a pas été exécuté à distance.
+- MISE À JOUR 2026-12-15 : ce point est levé. Le workflow a été exécuté à distance sur
+  `https://github.com/aladdinobywhiterock/CARTER` (run 49540780073, conclusion `success`,
+  2 jambes Python 3.12/3.13 × 278 tests, 0 échec, 0 ignoré). Voir
+  VALIDATION_EVIDENCE_v0.6.5_postgresql.txt, section « Run distant ».
+  Le présent journal reste la trace fidèle de l'environnement de préparation, où le dépôt
+  distant n'était pas encore configuré.
 - L'installation du wheel et le smoke test quantitatif sont validés.
 - Statut global : code Python et package validés localement ; SQL/RLS = pending_runtime_validation ;
   production = NO-GO jusqu'au run PostgreSQL 16 strict, Hypothesis réel et audit identité multi-tenant.
   (SQL/RLS, Hypothesis, concurrence multi-session et sauvegarde/restauration sont désormais
   exécutés et verts. Le harnais a aussi été rejoué sur Ubuntu 24.04 réel : 278 passed, 0 skipped.
-  Production reste NO-GO pour : KMS/HSM non branché (DB-06), stockage objet WORM non branché
-  (DB-05), migration non rejouée sur un dump client réel, pooling de connexions non testé, et
-  workflow GitHub Actions jamais exécuté à distance — aucun dépôt distant n'est configuré.)
+  Le workflow a été exécuté à distance le 15/12/2026 : run 49540780073, conclusion `success`,
+  2 jambes × 278/0/0/0. Production reste NO-GO pour : KMS/HSM non branché (DB-06), stockage
+  objet WORM non branché (DB-05), migration non rejouée sur un dump client réel, pooling de
+  connexions non testé.)

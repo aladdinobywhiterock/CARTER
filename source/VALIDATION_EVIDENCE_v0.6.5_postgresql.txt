@@ -137,8 +137,8 @@ PROPRIÉTÉS HYPOTHESIS (nouveau — sorties du statut « non exécuté »)
 - Aucun skip : 0 skipped sur les 278 tests.
 
 LIMITES QUI RESTENT OUVERTES
-- Workflow GitHub Actions : le fichier est fourni et produit désormais des rapports JUnit
-  téléversés, mais il n'a pas encore tourné à distance (aucun dépôt distant configuré).
+- Workflow GitHub Actions : **exécuté à distance le 15/12/2026** (run 49540780073, conclusion
+  `success`, 2 jambes × 278/0/0/0 ; voir la section « Run distant » ci-dessous).
 - KMS/HSM : ciphers de test uniquement, aucune intégration réelle (DB-06 ouverte).
   La purge teste la base, pas la destruction cryptographique dans un HSM.
 - Stockage objet WORM/Object Lock (DB-05) : non branché.
@@ -222,11 +222,24 @@ Le workflow installe désormais `build` et utilise `python -m build`. Vérificat
 `actionlint 1.7.7` exit 0 sur le fichier à la racine, puis rejeu complet des étapes dans
 Ubuntu 24.04 en root et en non-root, build compris.
 
-**Non exécuté.** Aucun run sur l'infrastructure GitHub. Le dépôt cible
-`https://github.com/aladdinobywhiterock/CARTER.git` renvoie 404 pour le seul jeton
-disponible (compte `Vronnie1990`, portées `repo`/`workflow`/`gist`), ce qui signifie
-« inexistant ou inaccessible », pas « autorisé ». Aucune écriture n'a donc été tentée.
-Tout ce qui précède est une reproduction locale des étapes, pas une preuve de run distant.
+**Run distant : exécuté le 15/12/2026.** Le dépôt `https://github.com/aladdinobywhiterock/CARTER`
+existe désormais ; `Vronnie1990` y a été ajouté comme collaborateur avec droit `push`, et
+`git push -u origin main` a poussé `69c96fb6407fa37b35efd945a959463a66629846`. Le push a
+déclenché le run `49540780073` (`event=push`, `head_branch=main`) :
+
+```
+conclusion = success
+job « Python 3.12 + PostgreSQL 16 » : success, 11 étapes, 3m11s
+job « Python 3.13 + PostgreSQL 16 » : success, 11 étapes, 3m16s
+runner 2.338.2 · image ubuntu-24.04 · Python 3.13.18 résolu par setup-python
+apt : postgresql-16 is already the newest version (16.16-1.pgdg24.04+1)
+artefacts : polyrisk-ci-python-3.12 (318081 B), polyrisk-ci-python-3.13 (317855 B)
+```
+
+Les deux paquets d'artefacts ont été téléchargés et leurs 5 rapports JUnit agrégés :
+**278 tests, 0 échec, 0 erreur, 0 ignoré sur chaque jambe** (`pg_verify/aggregate_remote.py`).
+Le run confirme aussi que les actions épinglées en node24 fonctionnent sur le runner
+réellement déployé (`2.338.2`).
 
 **Condition 3 — jambe Python 3.13 de la matrice.** La matrice CI déclare
 `["3.12", "3.13"]` et seule 3.12 avait été exercée. La jambe 3.13 a été rejouée à
@@ -246,10 +259,11 @@ d'utilisateur possibles. Le workflow n'est donc pas seulement bien placé et bie
 chacune de ses combinaisons a été exécutée au moins une fois.
 
 **Identité des comptes.** Vérification faite : `Vronnie1990` (id 346357829) et
-`aladdinobywhiterock` (id 348389390) sont deux comptes distincts. Le second n'a aucun
-dépôt public, aucune organisation. Le jeton ne voit que `Vronnie1990/al-aggregator` et
-`Vronnie1990/al-api`. Aucune variante de nom (`CARTER`, `carter`, `polyrisk`, …) n'existe
-sous l'un ou l'autre compte. Le dépôt distant n'a donc probablement jamais été créé.
+`aladdinobywhiterock` (id 348389390) sont deux comptes distincts. Le dépôt distant n'existait
+pas au moment des rondes 1 à 3 (404 pour le jeton disponible). Le 15/12/2026, le dépôt
+`aladdinobywhiterock/CARTER` a été créé, `Vronnie1990` y a été invité comme collaborateur,
+l'invitation acceptée (HTTP 204) et le droit `push` confirmé par l'API (`permissions.push=true`),
+ce qui a permis le run distant `49540780073`.
 
 **Condition 4 — bit exécutable de `validate.sh` (défaut réel, corrigé).** Le workflow
 appelle `./scripts/validate.sh`, une exécution directe qui exige le bit `x`. Le fichier

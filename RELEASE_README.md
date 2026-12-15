@@ -27,7 +27,7 @@ Le mode strict exige PostgreSQL 16 et échoue si ses outils serveur ne sont pas 
 
 Lire impérativement `source/MIGRATION_GUIDE_v0.6.5.md`. La migration `0063_crowd_column_privilege_minimisation.sql` est à exécuter selon le chemin de migration adapté à l'historique réel de la base. Faire une sauvegarde et tester sur clone avant production.
 
-## État de validation (12 décembre 2026)
+## État de validation (15 décembre 2026)
 
 - 278 tests Python réussis, 0 échec, 0 ignoré, sous `POLYRISK_REQUIRE_POSTGRES=1` et
   `scripts/validate.sh` (6/6), dont les 101 tests d'intégration PostgreSQL 16.
@@ -55,13 +55,19 @@ Lire impérativement `source/MIGRATION_GUIDE_v0.6.5.md`. La migration `0063_crow
   non-root : build et 278 tests verts. `source/scripts/validate.sh` est indexé exécutable
   (`100755`) — sans ce bit, la CI échouait sur `Permission denied` avant le premier test.
   Actions épinglées par SHA sur leur runtime node24 (checkout v7.0.1, setup-python v7.1.0,
-  upload-artifact v7.0.2) : `actions/runner` v2.339.0 du 2026-12-10 a retiré le node20
-  embarqué, rendant les majeures précédentes inopérantes.
+  upload-artifact v7.0.2) : `actions/runner` v2.339.0 du 2026-12-10 retire le node20
+  embarqué (PR #4836), rendant les majeures précédentes inopérantes une fois déployé ; la
+  migration prépare donc aussi cette échéance.
+- CI GitHub Actions **réellement exécutée** sur `https://github.com/aladdinobywhiterock/CARTER`
+  (run 49540780073, déclenché par le push de `main`, conclusion `success`) : deux jobs
+  « Python 3.12 + PostgreSQL 16 » et « Python 3.13 + PostgreSQL 16 », 11 étapes chacun,
+  runner `2.338.2`, image `ubuntu-24.04`. Chaque job téléverse un paquet d'artefacts
+  (wheel, sdist, 5 rapports JUnit) ; l'agrégat des rapports donne **278 tests, 0 échec,
+  0 erreur, 0 ignoré sur chacune des deux jambes**. Python 3.13.18 a été résolu par
+  `setup-python`, PostgreSQL 16.16 était déjà présent sur l'image.
 - Non couvert à ce stade : intégration KMS/HSM (DB-06), stockage objet WORM (DB-05),
   migration rejouée sur un dump client réel avec grants historiques, pooling de connexions,
-  et **run du workflow sur l'infrastructure GitHub** : le dépôt distant renvoie 404 pour le
-  jeton disponible, donc aucun run distant n'a eu lieu. La reproduction locale des étapes ne
-  vaut pas preuve de run distant.
+  et mesure de débit/charge.
 - Aucun statut de certification production n'est revendiqué. Les portes G0, G1 et G2 restent fermées ; production = NO-GO.
 
 Voir `source/VALIDATION_EVIDENCE_v0.6.5_postgresql.txt` (runtime PostgreSQL),

@@ -40,7 +40,7 @@
         "05-crossvalidation-reste.xml (47)",
         "06-postgresql-integration.xml (101)"
       ],
-      "not_covered_reason_remote_ci": "acces distant absent : le depot cible renvoie 404 pour le jeton disponible",
+      "not_covered_reason_remote_ci": "aucun : run distant execute (voir validation.remote_ci)",
       "posix_branch_exercised": "uid 1001 non root (comme un runner GitHub), clone git reel, bash -lc",
       "python_313_leg": "Python 3.13.18, non root : 278 passed, build OK",
       "runner": "scripts/validate.sh 6/6",
@@ -53,11 +53,32 @@
     "not_covered": [
       "KMS/HSM integration (test ciphers only, DB-06)",
       "versioned WORM object storage (DB-05)",
-      "GitHub Actions executed remotely (workflow provided, JUnit reports wired)",
       "migration replayed over a real client dump with historical grants",
       "connection pooling",
       "throughput or load measurement (correctness concurrency only)"
     ],
+    "remote_ci": {
+      "repository": "https://github.com/aladdinobywhiterock/CARTER",
+      "event": "push",
+      "branch": "main",
+      "run_id": 49540780073,
+      "run_url": "https://github.com/aladdinobywhiterock/CARTER/actions/runs/49540780073",
+      "conclusion": "success",
+      "runner_version": "2.338.2",
+      "jobs": [
+        "Python 3.13 + PostgreSQL 16 : success (11 steps, 3m16s)",
+        "Python 3.12 + PostgreSQL 16 : success (11 steps, 3m11s)"
+      ],
+      "artifacts": [
+        "polyrisk-ci-python-3.12 (318081 bytes) : 278/0/0/0",
+        "polyrisk-ci-python-3.13 (317855 bytes) : 278/0/0/0"
+      ],
+      "junit_aggregate_both_legs": "278 tests, 0 failure, 0 error, 0 skipped",
+      "runner_image": "ubuntu-24.04 (image GitHub hostee)",
+      "python_313_resolved": "3.13.18 (telecharge par setup-python)",
+      "postgresql": "16.16-1.pgdg24.04+1 (image runner, deja installe)",
+      "evidence": "pg_verify/remote_artifacts/*/reports/*.xml (2 jambes), pg_verify/remote_ci_bilan.json, pg_verify/remote_ci_logs/, pg_verify/aggregate_remote.py"
+    },
     "postgresql_backup_restore": "pg_dump -Fc / pg_restore --exit-on-error round-trip on a fresh database",
     "postgresql_concurrency_multi_session": "8 scenarios (dual submit, nonresponse race, submit/close race x3, duplicate anchor, RLS isolation)",
     "postgresql_ddl_applied_on_fresh_cluster": true,
@@ -78,7 +99,7 @@
       "dist_versioned": true,
       "sums_entries": 23,
       "vcs": "git",
-      "workflow_lint": "actionlint 1.7.7, exit 0",
+      "workflow_lint": "actionlint 1.7.7 + shellcheck 0.10.0, exit 0",
       "workflow_path": ".github/workflows/ci.yml (repository root: GitHub only runs workflows at that path)",
       "workflow_steps_replayed_locally": "Ubuntu 24.04 container, root user, exact CI steps: pip install -e '.[test]', build, validate.sh, JUnit aggregate = 278/0/0/0 PASS"
     },
@@ -90,6 +111,6 @@
     "actions/setup-python": "6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 (v7.1.0, node24)",
     "actions/upload-artifact": "cf430e030ddbb5b0abf93d22962f4752f3646cd9 (v7.0.2, node24)"
   },
-  "workflow_actions_runtime_note": "actions/runner v2.339.0 (2026-12-10) supprime le node20 embarque : les actions en node20 (checkout v4, setup-python v5, upload-artifact v4) ne sont plus servies.",
+  "workflow_actions_runtime_note": "actions/runner v2.339.0 (2026-12-10) retire le node20 embarque : les actions en node20 (checkout v4, setup-python v5, upload-artifact v4) ne seront plus servies. Le run distant du 2026-12-15 a tourne sur le runner 2.338.2 (2026-10-26), qui utilise node24 en interne mais embarque encore node20 ; les actions v7 node24 y fonctionnent deja.",
   "workflow_lint": "actionlint 1.7.7 + shellcheck 0.10.0, exit 0"
 }
