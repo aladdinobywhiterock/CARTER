@@ -7,9 +7,11 @@ name: POLYRISK Core CI
 # Les actions sont epinglees par SHA de commit, pas par tag : un tag peut etre
 # redeplace, un SHA non. La version lisible est en commentaire.
 #
-# Pourquoi node24 : le runner actions/runner v2.339.0 (2026-12-10) a supprime
+# Pourquoi node24 : le runner actions/runner v2.339.0 (2026-12-10) supprime
 # le node20 embarque. Les actions en node20 (checkout v4, setup-python v5,
-# upload-artifact v4) ne sont plus servies par le runtime du runner.
+# upload-artifact v4) ne sont alors plus servies. Le run distant du 15/12/2026
+# a tourne sur 2.338.2, qui embarque encore node20 : la migration anticipe
+# 2.339.0 et les actions node24 y fonctionnent deja.
 
 on:
   push:
