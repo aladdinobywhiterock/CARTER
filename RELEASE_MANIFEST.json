@@ -61,7 +61,7 @@
       "repository": "https://github.com/aladdinobywhiterock/CARTER",
       "event": "push",
       "branch": "main",
-      "head_sha_last_verified": "641abb0424b1861de43ee4adba5302b63778f1d8",
+      "head_sha_last_verified": "a5403c5fba4229c1f1c92237e064dfcd056995e1",
       "conclusion": "success",
       "runner_version": "2.338.2",
       "runner_image": "ubuntu-24.04 (image GitHub hostee)",
@@ -124,13 +124,35 @@
             "polyrisk-ci-python-3.12 (id 16883911379, 318839 bytes, sha256 1350e186af355b0c7d675fdd91aba3265372c4f181e7e61840671067c2ec802a) : 278/0/0/0",
             "polyrisk-ci-python-3.13 (id 16885550235, 319057 bytes, sha256 d6cd7a221f126a7d33fa571d656c53ec5a4c4f65a3f04e98ef6d84f56dee43c9) : 278/0/0/0"
           ]
+        },
+        {
+          "run_id": 49550530039,
+          "run_url": "https://github.com/aladdinobywhiterock/CARTER/actions/runs/49550530039",
+          "head_sha": "a5403c5fba4229c1f1c92237e064dfcd056995e1",
+          "conclusion": "success",
+          "jobs": [
+            "Python 3.12 + PostgreSQL 16 : success",
+            "Python 3.13 + PostgreSQL 16 : success"
+          ],
+          "artifacts": [
+            "polyrisk-ci-python-3.12 (id 16885211792, 318913 bytes, sha256 9dae53e07d2350338730025373c5e6e95e370a7eb286193837f14242d7316be1) : 278/0/0/0",
+            "polyrisk-ci-python-3.13 (id 16885571611, 319455 bytes, sha256 31e594eb430d949d3d3fc8ffca9bf1c0f359a6578c36d9f6909af3f61ad2d89d) : 278/0/0/0"
+          ]
         }
       ],
-      "runs_verified": 4,
-      "test_executions": "8 executions completes du jeu de 278 tests (4 runs x 2 versions Python), pas 2224 tests distincts",
-      "note_on_head": "Le workflow se declenche a chaque push sur main, sur le SHA pousse. head_sha_last_verified est le SHA du dernier commit dont le run a ete verifie au moment de la redaction ; le commit qui porte cette mise a jour est lui-meme valide par le workflow, et un push ulterieur declenche le meme workflow sur le nouveau SHA. Historique : https://github.com/aladdinobywhiterock/CARTER/actions",
-      "evidence": "pg_verify/remote_artifacts/*/reports/*.xml, pg_verify/remote_artifacts_final/*/reports/*.xml, pg_verify/remote_artifacts_audit/*/reports/*.xml, pg_verify/remote_ci_bilan.json, pg_verify/remote_ci_logs/, pg_verify/aggregate_remote.py",
-      "artifact_digest_check": "SHA-256 de chaque ZIP telecharge identique au champ digest de l'API GitHub (8/8)"
+      "runs_cancelled_by_concurrency": [
+        {
+          "run_id": 49550432564,
+          "head_sha": "f246a77a6130ca9db2471f57af1a90991fbe850f",
+          "conclusion": "cancelled",
+          "reason": "Le workflow declare concurrency cancel-in-progress sur le groupe polyrisk-ci-refs/heads/main : le push de a5403c5, survenu pendant le run de f246a77, a annule ce run. Ce n'est pas un echec de test."
+        }
+      ],
+      "runs_verified": 5,
+      "test_executions": "10 executions completes du jeu de 278 tests (5 runs x 2 versions Python), pas 2780 tests distincts",
+      "note_on_head": "Le workflow se declenche a chaque push sur main, sur le SHA pousse ; concurrency.cancel-in-progress annule un run en cours si un push plus recent arrive sur main. head_sha_last_verified est le SHA du dernier commit dont le run a ete verifie au moment de la redaction ; le commit qui porte cette mise a jour est lui-meme valide par le workflow, et un push ulterieur declenche le meme workflow sur le nouveau SHA. Historique : https://github.com/aladdinobywhiterock/CARTER/actions",
+      "evidence": "pg_verify/remote_artifacts/*/reports/*.xml, pg_verify/remote_artifacts_final/*/reports/*.xml, pg_verify/remote_artifacts_audit/*/reports/*.xml, pg_verify/remote_artifacts_head/*/reports/*.xml, pg_verify/remote_ci_bilan.json, pg_verify/remote_ci_logs/, pg_verify/aggregate_remote.py",
+      "artifact_digest_check": "SHA-256 de chaque ZIP telecharge identique au champ digest de l'API GitHub (10/10)"
     },
     "postgresql_backup_restore": "pg_dump -Fc / pg_restore --exit-on-error round-trip on a fresh database",
     "postgresql_concurrency_multi_session": "8 scenarios (dual submit, nonresponse race, submit/close race x3, duplicate anchor, RLS isolation)",

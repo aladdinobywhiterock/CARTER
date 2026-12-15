@@ -59,7 +59,7 @@ Lire impérativement `source/MIGRATION_GUIDE_v0.6.5.md`. La migration `0063_crow
   embarqué (PR #4836), rendant les majeures précédentes inopérantes une fois déployé ; la
   migration prépare donc aussi cette échéance.
 - CI GitHub Actions **réellement exécutée** sur `https://github.com/aladdinobywhiterock/CARTER`,
-  sur `main` : **quatre runs verts**, chacun avec les deux jobs « Python 3.12 + PostgreSQL 16 »
+  sur `main` : **cinq runs verts**, chacun avec les deux jobs « Python 3.12 + PostgreSQL 16 »
   et « Python 3.13 + PostgreSQL 16 » (11 étapes), runner `2.338.2`, image `ubuntu-24.04` :
   - run [49540780073](https://github.com/aladdinobywhiterock/CARTER/actions/runs/49540780073),
     commit `69c96fb`, `success` ;
@@ -68,15 +68,20 @@ Lire impérativement `source/MIGRATION_GUIDE_v0.6.5.md`. La migration `0063_crow
   - run [49542971039](https://github.com/aladdinobywhiterock/CARTER/actions/runs/49542971039),
     commit `37d6a4f`, `success` ;
   - run [49549373312](https://github.com/aladdinobywhiterock/CARTER/actions/runs/49549373312),
-    commit `641abb0` (commit documentaire listant ces runs), `success`.
+    commit `641abb0` (commit documentaire listant ces runs), `success` ;
+  - run [49550530039](https://github.com/aladdinobywhiterock/CARTER/actions/runs/49550530039),
+    commit `a5403c5` (HEAD de `main`), `success`.
 
   Chaque job téléverse un paquet d'artefacts (wheel, sdist, 5 rapports JUnit) ; l'agrégat des
   rapports donne **278 tests, 0 échec, 0 erreur, 0 ignoré sur chacune des deux jambes**, pour
-  les huit artefacts (4 runs × 2 versions Python = 8 exécutions complètes du jeu de 278 tests,
-  pas 2 224 tests distincts). Les SHA-256 des huit ZIP téléchargés correspondent aux digests
+  les dix artefacts (5 runs × 2 versions Python = 10 exécutions complètes du jeu de 278 tests,
+  pas 2 780 tests distincts). Les SHA-256 des dix ZIP téléchargés correspondent aux digests
   publiés par GitHub (`validation.remote_ci.runs` dans `RELEASE_MANIFEST.json`). Python 3.13.18
   a été résolu par `setup-python`, PostgreSQL 16.16 était déjà présent sur l'image.
-  Tout push ultérieur sur `main` déclenche le même workflow sur le nouveau SHA ; la page
+  Le workflow déclare `concurrency: cancel-in-progress` sur `main` : un push pendant un run
+  annule ce dernier (cas observé : run `49550432564` sur `f246a77`, annulé par le push de
+  `a5403c5` — ce n'est pas un échec de test). Tout push ultérieur sur `main` déclenche le même
+  workflow sur le nouveau SHA ; la page
   `https://github.com/aladdinobywhiterock/CARTER/actions` en liste l'historique.
 - Non couvert à ce stade : intégration KMS/HSM (DB-06), stockage objet WORM (DB-05),
   migration rejouée sur un dump client réel avec grants historiques, pooling de connexions,
