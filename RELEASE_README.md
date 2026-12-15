@@ -59,7 +59,7 @@ Lire impérativement `source/MIGRATION_GUIDE_v0.6.5.md`. La migration `0063_crow
   embarqué (PR #4836), rendant les majeures précédentes inopérantes une fois déployé ; la
   migration prépare donc aussi cette échéance.
 - CI GitHub Actions **réellement exécutée** sur `https://github.com/aladdinobywhiterock/CARTER`,
-  sur `main` : **trois runs verts**, chacun avec les deux jobs « Python 3.12 + PostgreSQL 16 »
+  sur `main` : **quatre runs verts**, chacun avec les deux jobs « Python 3.12 + PostgreSQL 16 »
   et « Python 3.13 + PostgreSQL 16 » (11 étapes), runner `2.338.2`, image `ubuntu-24.04` :
   - run [49540780073](https://github.com/aladdinobywhiterock/CARTER/actions/runs/49540780073),
     commit `69c96fb`, `success` ;
