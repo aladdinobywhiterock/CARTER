@@ -1,0 +1,49 @@
+# Allowlist des dépendances POLYRISK v0.6.5.
+#
+# Toute dépendance déclarée dans source/pyproject.toml doit figurer ici. Une
+# dépendance absente fait échouer tests/architecture/test_dependencies.py : le
+# but est d'éviter qu'un SDK de trading, un client de signature ou un paquet
+# inconnu entre dans l'arbre sans revue explicite.
+#
+# Ce fichier ne prouve rien à lui seul ; il rend la revue obligatoire.
+
+[policy]
+version = 1
+note = "Ajouter une dépendance exige de la déclarer ici et de justifier sa présence en lecture seule."
+
+# --- Exécution -------------------------------------------------------------
+[runtime]
+numpy = "calcul numérique ; aucune capacité réseau"
+scipy = "statistiques et optimisation ; aucune capacité réseau"
+
+# --- API v1 ----------------------------------------------------------------
+[api]
+fastapi = "service HTTP en lecture seule"
+pydantic = "validation stricte des entrées/sorties"
+uvicorn = "serveur ASGI ; utilisé uniquement pour servir l'API"
+
+# --- Ingestion -------------------------------------------------------------
+[ingestion]
+httpx = "client HTTP synchrone ; egress contrôlé par ingestion.egress"
+
+# --- Tests -----------------------------------------------------------------
+[test]
+pytest = "exécution des tests"
+hypothesis = "tests de propriétés"
+
+# --- Développement (non installé en production) ----------------------------
+[dev]
+ruff = "lint"
+mypy = "typage statique"
+coverage = "couverture"
+
+# --- Dépendances explicitement refusées ------------------------------------
+# Présence interdite, même comme dépendance transitive déclarée : chacune ouvre
+# une capacité d'écriture ou d'exfiltration.
+[forbidden]
+web3 = "signature et envoi de transactions"
+eth_account = "gestion de clés privées"
+eth_keys = "signature bas niveau"
+eth_abi = "encodage d'appels d'écriture"
+boto3 = "écriture vers stockage objet (doit passer par une abstraction auditée)"
+requests = "client HTTP non contrôlé par la politique d'egress"

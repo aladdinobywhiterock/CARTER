@@ -14,6 +14,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import os
 import platform
 import secrets
 import time
@@ -392,11 +393,14 @@ def create_app(*, secret: str | None = None) -> FastAPI:
             "Aucune route d'ordre, de signature ou d'écriture on-chain."
         ),
     )
-    app.state.secret = secret
+    # Sans argument explicite, le secret vient de l'environnement (KMS en
+    # production). Aucune valeur par défaut n'est inventée : sans secret, toutes
+    # les routes authentifiées échouent en 500 `server_misconfigured`.
+    app.state.secret = secret or os.environ.get("POLYRISK_SECRET") or None
     app.state.reports = ReportStore()
     app.state.quota = Quota()
-    app.state.environment_id = "local-dev"
-    app.state.code_commit = ""
+    app.state.environment_id = os.environ.get("POLYRISK_ENVIRONMENT_ID", "local-dev")
+    app.state.code_commit = os.environ.get("POLYRISK_CODE_COMMIT", "")
     app.state.market_rules_provider = None
     app.state.market_ambiguity_provider = None
     app.state.book_provider = None

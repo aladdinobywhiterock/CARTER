@@ -24,6 +24,9 @@ api = [
   "pydantic>=2.6,<3",
   "uvicorn>=0.29,<1",
 ]
+ingestion = [
+  "httpx>=0.27,<1",
+]
 dev = [
   "ruff>=0.6,<1",
   "mypy>=1.11,<2",
@@ -32,7 +35,7 @@ dev = [
 
 [tool.setuptools.packages.find]
 where = ["."]
-include = ["polyrisk*", "api*"]
+include = ["polyrisk*", "api*", "ingestion*"]
 
 [tool.pytest.ini_options]
 pythonpath = ["."]
