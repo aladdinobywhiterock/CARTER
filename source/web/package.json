@@ -3,6 +3,7 @@
   "version": "0.6.5",
   "private": true,
   "description": "Frontend POLYRISK v1 — lecture seule, aucun ordre",
+  "type": "module",
   "scripts": {
     "dev": "next dev",
     "build": "next build",
