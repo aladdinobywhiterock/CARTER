@@ -9,11 +9,11 @@ cd "$ROOT"
 python - <<'PYDEPS'
 import importlib.util
 import sys
-missing = [name for name in ("pytest", "hypothesis", "fastapi", "pydantic", "httpx")
+missing = [name for name in ("pytest", "hypothesis", "fastapi", "pydantic", "httpx", "psycopg", "psycopg_pool")
            if importlib.util.find_spec(name) is None]
 if missing:
     print("ERREUR: dépendances de test absentes: " + ", ".join(missing), file=sys.stderr)
-    print("Installez le projet avec: python -m pip install -e '.[test,api,ingestion]'", file=sys.stderr)
+    print("Installez le projet avec: python -m pip install -e '.[test,api,ingestion,persistence]'", file=sys.stderr)
     sys.exit(2)
 PYDEPS
 

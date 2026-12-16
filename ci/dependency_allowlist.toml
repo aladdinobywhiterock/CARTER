@@ -26,6 +26,11 @@ uvicorn = "serveur ASGI ; utilisé uniquement pour servir l'API"
 [ingestion]
 httpx = "client HTTP synchrone ; egress contrôlé par ingestion.egress"
 
+# --- Persistance (hors paquet api, qui reste sans pilote SQL) --------------
+[persistence]
+psycopg = "pilote PostgreSQL de l'adaptateur de rapports ; écrit uniquement risk_report, provenance et report_input"
+psycopg-pool = "pool de connexions borné de l'adaptateur de rapports"
+
 # --- Tests -----------------------------------------------------------------
 [test]
 pytest = "exécution des tests"
