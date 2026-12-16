@@ -9,10 +9,11 @@ cd "$ROOT"
 python - <<'PYDEPS'
 import importlib.util
 import sys
-missing = [name for name in ("pytest", "hypothesis") if importlib.util.find_spec(name) is None]
+missing = [name for name in ("pytest", "hypothesis", "fastapi", "pydantic")
+           if importlib.util.find_spec(name) is None]
 if missing:
     print("ERREUR: dépendances de test absentes: " + ", ".join(missing), file=sys.stderr)
-    print("Installez le projet avec: python -m pip install -e '.[test]'", file=sys.stderr)
+    print("Installez le projet avec: python -m pip install -e '.[test,api]'", file=sys.stderr)
     sys.exit(2)
 PYDEPS
 
@@ -37,32 +38,36 @@ junit() { # junit <nom> -> tableau JUNIT_ARGS, sans éclatement de mots
   fi
 }
 
-printf '\n== 1/6 Compilation Python ==\n'
-python -m compileall -q polyrisk tests
+printf '\n== 1/7 Compilation Python ==\n'
+python -m compileall -q polyrisk api tests
 
-printf '\n== 2/6 Architecture, smoke et contrats ==\n'
+printf '\n== 2/7 Architecture, smoke et contrats ==\n'
 junit 02-architecture-smoke-contrats
 python -m pytest -o addopts= -q "${JUNIT_ARGS[@]}" \
   tests/architecture tests/smoke tests/golden/test_contracts.py
 
-printf '\n== 3/6 Golden et modules v0.6 ==\n'
+printf '\n== 3/7 Golden et modules v0.6 ==\n'
 junit 03-golden-v06
 python -m pytest -o addopts= -q "${JUNIT_ARGS[@]}" \
   tests/golden/test_golden.py tests/golden/test_v06_modules.py
 
-printf '\n== 4/6 Validations croisées — estimateur de dépendance ==\n'
+printf '\n== 4/7 Validations croisées — estimateur de dépendance ==\n'
 junit 04-crossvalidation-fit-rho
 python -m pytest -o addopts= -q "${JUNIT_ARGS[@]}" \
   tests/golden/test_crossvalidation.py -k 'fit_rho'
 
-printf '\n== 5/6 Validations croisées — CDF, ES, scénarios, plateforme ==\n'
+printf '\n== 5/7 Validations croisées — CDF, ES, scénarios, plateforme ==\n'
 junit 05-crossvalidation-reste
 python -m pytest -o addopts= -q "${JUNIT_ARGS[@]}" \
   tests/golden/test_crossvalidation.py -k 'not fit_rho'
 
-printf '\n== 6/6 Intégration PostgreSQL 16 ==\n'
+printf '\n== 6/7 API v1 lecture seule ==\n'
+junit 06-api-readonly
+python -m pytest -o addopts= -q "${JUNIT_ARGS[@]}" tests/api
+
+printf '\n== 7/7 Intégration PostgreSQL 16 ==\n'
 if [[ "${POLYRISK_REQUIRE_POSTGRES:-0}" == "1" ]]; then
-  junit 06-postgresql-integration
+  junit 07-postgresql-integration
   python -m pytest -o addopts= -q "${JUNIT_ARGS[@]}" tests/integration
 else
   echo "INFO: tests PostgreSQL non exécutés dans ce mode."
