@@ -105,59 +105,90 @@ class Transport:
         url = f"https://{host}{path}"
         last: TransportError | None = None
         for attempt in range(self.retries):
+            retry_after: str | None = None
+            retry_response = False
             try:
-                response = self.client.request(  # type: ignore[union-attr]
+                # Stream the response: response.content buffers the entire body
+                # before max_bytes can be checked, allowing an oversized upstream
+                # response to exhaust worker memory.
+                with self.client.stream(  # type: ignore[union-attr]
                     method, url, params=dict(params or {}), content=body,
                     headers={"Content-Type": content_type} if content_type else None,
-                )
+                ) as response:
+                    self.calls += 1
+                    if response.is_redirect:
+                        raise TransportError(
+                            f"redirection refusée ({response.status_code}) vers "
+                            f"{response.headers.get('location', '?')}", status=response.status_code,
+                        )
+                    if response.status_code in (429, 500, 502, 503, 504):
+                        last = TransportError(
+                            f"statut {response.status_code}", status=response.status_code,
+                            retryable=True,
+                        )
+                        retry_after = response.headers.get("retry-after")
+                        retry_response = True
+                    elif response.status_code >= 400:
+                        raise TransportError(
+                            f"statut {response.status_code}", status=response.status_code
+                        )
+                    else:
+                        declared_length = response.headers.get("content-length")
+                        if declared_length is not None:
+                            try:
+                                if int(declared_length) > self.max_bytes:
+                                    raise TransportError(
+                                        f"réponse déclarée à {declared_length} octets au-delà "
+                                        f"de la borne {self.max_bytes}",
+                                        status=response.status_code,
+                                    )
+                            except ValueError:
+                                # An invalid Content-Length is not trusted; the
+                                # streaming byte counter below remains authoritative.
+                                pass
+
+                        declared = response.headers.get("content-type", "").split(";")[0].strip()
+                        if declared and "json" not in declared:
+                            raise TransportError(f"type de contenu refusé : {declared}")
+
+                        raw_buffer = bytearray()
+                        chunk_size = min(64 * 1024, self.max_bytes + 1)
+                        for chunk in response.iter_bytes(chunk_size=chunk_size):
+                            if len(raw_buffer) + len(chunk) > self.max_bytes:
+                                raise TransportError(
+                                    f"réponse au-delà de la borne {self.max_bytes} octets",
+                                    status=response.status_code,
+                                )
+                            raw_buffer.extend(chunk)
+                        raw = bytes(raw_buffer)
+                        try:
+                            payload = json.loads(raw)
+                        except ValueError as exc:
+                            raise TransportError(f"JSON invalide : {exc}") from exc
+                        if jsonrpc_method is not None:
+                            payload = self._unwrap_rpc(payload, jsonrpc_method)
+                        return FetchResult(
+                            platform=self.platform,
+                            endpoint=path,
+                            api_version=self.api_version,
+                            host=host,
+                            path=path,
+                            method=method,
+                            payload=payload,
+                            raw=raw,
+                            content_hash=content_hash(raw),
+                            request_hash=digest,
+                            observed_at=datetime.now(timezone.utc),
+                            http_status=response.status_code,
+                        )
             except httpx.HTTPError as exc:
                 last = TransportError(f"{type(exc).__name__}: {exc}", retryable=True)
                 self._sleep(attempt)
                 continue
 
-            self.calls += 1
-            if response.is_redirect:
-                raise TransportError(
-                    f"redirection refusée ({response.status_code}) vers "
-                    f"{response.headers.get('location', '?')}", status=response.status_code,
-                )
-            if response.status_code in (429, 500, 502, 503, 504):
-                last = TransportError(f"statut {response.status_code}", status=response.status_code,
-                                      retryable=True)
-                self._sleep(attempt, retry_after=response.headers.get("retry-after"))
+            if retry_response:
+                self._sleep(attempt, retry_after=retry_after)
                 continue
-            if response.status_code >= 400:
-                raise TransportError(f"statut {response.status_code}", status=response.status_code)
-
-            raw = response.content
-            if len(raw) > self.max_bytes:
-                raise TransportError(
-                    f"réponse de {len(raw)} octets au-delà de la borne {self.max_bytes}",
-                    status=response.status_code,
-                )
-            declared = response.headers.get("content-type", "").split(";")[0].strip()
-            if declared and "json" not in declared:
-                raise TransportError(f"type de contenu refusé : {declared}")
-            try:
-                payload = json.loads(raw)
-            except ValueError as exc:
-                raise TransportError(f"JSON invalide : {exc}") from exc
-            if jsonrpc_method is not None:
-                payload = self._unwrap_rpc(payload, jsonrpc_method)
-            return FetchResult(
-                platform=self.platform,
-                endpoint=path,
-                api_version=self.api_version,
-                host=host,
-                path=path,
-                method=method,
-                payload=payload,
-                raw=raw,
-                content_hash=content_hash(raw),
-                request_hash=digest,
-                observed_at=datetime.now(timezone.utc),
-                http_status=response.status_code,
-            )
         raise last or TransportError("échec d'appel distant")
 
     @staticmethod
