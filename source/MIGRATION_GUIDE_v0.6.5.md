@@ -83,7 +83,7 @@ Elle est additive et rejouable. Contenu :
 - fonction `private.resolve_api_identity(issuer, tenant_externe, sujet_externe)` `SECURITY DEFINER`, `search_path` figé, qui refuse tenant/liaison révoqués, sujet effacé, clé détruite ou rétention échue ;
 - rôle `polyrisk_identity_resolver` : seul à appeler le résolveur, aucun accès aux tables de rapports ;
 - rôle `polyrisk_report_store` : INSERT/SELECT sur les trois tables de rapports, SELECT sur `market.compute_env`, aucune lecture du registre ni du sujet, aucun UPDATE/DELETE ;
-- RLS par sujet **et** locataire sur `risk_report`, `risk_report_provenance`, `report_input` (GUC `polyrisk.tenant_id`).
+- RLS par sujet **et** locataire sur `risk_report`, `risk_report_provenance`, `report_input` (GUC `polyrisk.tenant_id`) ; les policies `engine_write` préservent l'accès de `polyrisk_engine` aux rapports sans sujet (`subject_id IS NULL`, rapports hypothétiques).
 
 ### Activation côté API
 

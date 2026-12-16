@@ -78,3 +78,32 @@ def test_production_refuses_missing_postgres_configuration(monkeypatch):
     monkeypatch.setenv("POLYRISK_ENV", "production")
     with pytest.raises(RuntimeError, match="POLYRISK_REPORT_STORE_DSN"):
         app_module.create_app(secret=SECRET)
+
+
+def test_configured_dsn_that_yields_no_store_never_falls_back_to_memory(monkeypatch):
+    from api import app as app_module
+
+    monkeypatch.setenv("POLYRISK_REPORT_STORE_DSN", "host=unused")
+    monkeypatch.delenv("POLYRISK_ENV", raising=False)
+    monkeypatch.setitem(
+        __import__("sys").modules, "adapters.report_store",
+        type("M", (), {"store_from_env": staticmethod(lambda: None)}),
+    )
+    with pytest.raises(RuntimeError, match="n'a pas pu être construit"):
+        app_module._default_store()
+
+
+def test_shutdown_closes_the_report_store(monkeypatch):
+    from api import app as app_module
+
+    class _Closable:
+        closed = False
+
+        def close(self):
+            self.closed = True
+
+    store = _Closable()
+    monkeypatch.delenv("POLYRISK_REPORT_STORE_DSN", raising=False)
+    with TestClient(create_app(secret=SECRET, report_store=store)):
+        pass
+    assert store.closed is True

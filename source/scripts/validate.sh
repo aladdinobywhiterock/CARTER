@@ -39,7 +39,7 @@ junit() { # junit <nom> -> tableau JUNIT_ARGS, sans éclatement de mots
 }
 
 printf '\n== 1/10 Compilation Python ==\n'
-python -m compileall -q polyrisk api ingestion tests
+python -m compileall -q polyrisk api ingestion adapters tests
 
 printf '\n== 2/10 Architecture, smoke et contrats ==\n'
 junit 02-architecture-smoke-contrats

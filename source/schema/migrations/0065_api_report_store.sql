@@ -108,7 +108,7 @@ GRANT SELECT ON market.compute_env TO polyrisk_report_store;
 GRANT SELECT (id, subject_id, tenant_id, as_of, horizon, formula_version,
               input_hash, quality_status, results, score_id, created_at)
     ON private.risk_report TO polyrisk_report_store;
-GRANT INSERT (subject_id, tenant_id, as_of, horizon, formula_version,
+GRANT INSERT (id, subject_id, tenant_id, as_of, horizon, formula_version,
               input_hash, quality_status, results, score_id)
     ON private.risk_report TO polyrisk_report_store;
 GRANT SELECT ON private.risk_report_provenance TO polyrisk_report_store;
@@ -162,7 +162,7 @@ CREATE POLICY engine_write ON private.risk_report_provenance
     WITH CHECK (EXISTS (
         SELECT 1 FROM private.risk_report r
         WHERE r.id = report_id
-          AND r.subject_id = private.current_subject()
+          AND r.subject_id IS NOT DISTINCT FROM private.current_subject()
     ));
 
 DROP POLICY IF EXISTS report_store_read ON private.report_input;
@@ -184,7 +184,7 @@ CREATE POLICY engine_write ON private.report_input
     WITH CHECK (EXISTS (
         SELECT 1 FROM private.risk_report r
         WHERE r.id = report_id
-          AND r.subject_id = private.current_subject()
+          AND r.subject_id IS NOT DISTINCT FROM private.current_subject()
     ));
 
 REVOKE ALL ON private.risk_report, private.risk_report_provenance, private.report_input

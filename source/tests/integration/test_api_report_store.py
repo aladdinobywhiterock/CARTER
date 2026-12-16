@@ -8,6 +8,7 @@ tenant/sujet (migration 0064) ; l'environnement par empreinte exacte dans
 from __future__ import annotations
 
 import os
+import threading
 from datetime import datetime
 from pathlib import Path
 
@@ -122,6 +123,11 @@ def test_report_is_persisted_with_identity_and_environment(db):
     ) == "1"
     assert db.one("SELECT count(*) FROM private.risk_report_provenance;") == "1"
     assert db.one("SELECT count(*) FROM private.report_input;") == "1"
+    # `results` porte le même report_id que la colonne id (source unique).
+    assert db.one(
+        "SELECT results->>'report_id' FROM private.risk_report WHERE id = "
+        f"'{body['report_id']}';"
+    ) == body["report_id"]
 
 
 def test_report_survives_a_new_application_instance(db):
@@ -152,6 +158,76 @@ def test_two_workers_deduplicate_by_database_index(db):
     assert first.json()["report_id"] == second.json()["report_id"]
     assert db.one("SELECT count(*) FROM private.risk_report;") == "1"
     assert db.one("SELECT count(*) FROM private.risk_report_provenance;") == "1"
+
+
+def test_concurrent_workers_create_exactly_one_report(db):
+    """Course réelle (barrière + deux threads), pas deux appels séquentiels."""
+    store, _, _ = _ready(db)
+    dsn = _dsn(db.cluster, db.name)
+    barrier = threading.Barrier(2)
+    results: list[tuple[int, str]] = []
+    lock = threading.Lock()
+
+    def worker() -> None:
+        client = TestClient(create_app(secret=SECRET, report_store=PostgresReportStore(dsn)))
+        barrier.wait(timeout=20)
+        response = client.post(
+            "/v1/risk-reports", json={"portfolio": _portfolio()}, headers=_headers()
+        )
+        payload = response.json()
+        with lock:
+            results.append((response.status_code, payload.get("report_id", "")))
+
+    threads = [threading.Thread(target=worker) for _ in range(2)]
+    for thread in threads:
+        thread.start()
+    for thread in threads:
+        thread.join(timeout=120)
+    assert len(results) == 2
+    assert all(status == 201 for status, _ in results), results
+    assert len({report_id for _, report_id in results}) == 1
+    assert db.one("SELECT count(*) FROM private.risk_report;") == "1"
+    assert db.one("SELECT count(*) FROM private.risk_report_provenance;") == "1"
+
+
+def test_non_uuid_report_id_is_not_found_not_500(db):
+    store, _, _ = _ready(db)
+    client = TestClient(create_app(secret=SECRET, report_store=store),
+                        raise_server_exceptions=False)
+    response = client.get("/v1/risk-reports/rr_inexistant", headers=_headers())
+    assert response.status_code == 404
+    assert response.json()["error"]["code"] == "report_not_found"
+    # Un UUID valide mais inconnu reste 404.
+    response = client.get(
+        "/v1/risk-reports/00000000-0000-0000-0000-000000000000", headers=_headers()
+    )
+    assert response.status_code == 404
+
+
+def test_unknown_score_reports_score_not_found_like_memory_store(db):
+    store, _, _ = _ready(db)
+    client = TestClient(create_app(secret=SECRET, report_store=store))
+    response = client.get("/v1/audit/deadbeef", headers=_headers())
+    assert response.status_code == 404
+    assert response.json()["error"]["code"] == "score_not_found"
+
+
+def test_tampered_environment_row_is_refused(db, monkeypatch):
+    """Une ligne compute_env dont les colonnes ne correspondent pas au hash est refusée."""
+    store, _, _ = _ready(db)
+    from adapters import report_store as module
+
+    env_hash, fields = environment_fingerprint()
+    tampered = dict(fields)
+    tampered["dependency_lock_hash"] = "tampered-lock"
+    monkeypatch.setattr(module, "environment_fingerprint", lambda: (env_hash, tampered))
+    client = TestClient(create_app(secret=SECRET, report_store=store))
+    response = client.post(
+        "/v1/risk-reports", json={"portfolio": _portfolio()}, headers=_headers()
+    )
+    assert response.status_code == 503
+    assert response.json()["error"]["code"] == "environment_unregistered"
+    assert db.one("SELECT count(*) FROM private.risk_report;") == "0"
 
 
 def test_cross_tenant_and_cross_subject_access_returns_404(db):

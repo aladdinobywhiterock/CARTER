@@ -77,10 +77,20 @@ def test_adapter_writes_only_report_tables():
 def test_adapter_never_converts_jwt_strings_to_uuids():
     source = ADAPTER.read_text(encoding="utf-8")
     assert "resolve_api_identity" in source
-    for pattern in ("uuid.UUID", "uuid5(", "uuid3("):
+    # uuid.UUID est réservé à la validation du path report_id, jamais à la
+    # conversion d'un claim JWT ou d'un hash.
+    for pattern in ("uuid5(", "uuid3("):
         assert pattern not in source, pattern
-    # Les UUIDs viennent exclusivement de la résolution en base.
+    assert "uuid.UUID(report_id)" in source
+    # Les UUIDs d'identité viennent exclusivement de la résolution en base.
     assert "str(row[\"tenant_id\"])" in source and "str(row[\"subject_id\"])" in source
+
+
+def test_migration_preserves_engine_children_access_for_subjectless_reports():
+    norm = _norm(MIGRATION_0065)
+    assert norm.count("r.subject_id is not distinct from private.current_subject()") == 2
+    assert "create policy engine_write on private.risk_report_provenance" in norm
+    assert "create policy engine_write on private.report_input" in norm
 
 
 def test_migration_separates_identity_resolver_from_report_store():

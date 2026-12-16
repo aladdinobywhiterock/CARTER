@@ -21,6 +21,7 @@ import json
 import math
 import os
 import platform
+import uuid
 from dataclasses import dataclass
 from datetime import datetime
 from typing import Any
@@ -97,6 +98,26 @@ def _db_quality(status: str) -> str:
     return "unvalidated"
 
 
+_ENV_TEXT_FIELDS = ("code_commit", "container_digest", "dependency_lock_hash",
+                    "python_version", "numpy_version", "scipy_version",
+                    "rng_algorithm")
+
+
+def _environment_matches(row: dict[str, Any], env: dict[str, Any]) -> bool:
+    """Compare TOUS les champs de l'empreinte à la ligne ``compute_env``.
+
+    Le ``env_hash`` est déjà un SHA-256 du fingerprint complet ; cette
+    comparaison champ par champ garantit qu'une ligne enregistrée avec des
+    colonnes incohérentes avec son hash ne peut pas être réutilisée.
+    """
+    for field in _ENV_TEXT_FIELDS:
+        if (row.get(field) or "") != (env.get(field) or ""):
+            return False
+    if (row.get("highs_version") or None) != (env.get("highs_version") or None):
+        return False
+    return (row.get("blas_lapack_info") or {}) == (env.get("blas_lapack_info") or {})
+
+
 class PostgresReportStore:
     """Adaptateur ``ReportStore`` appuyé sur les tables existantes (migration 0065).
 
@@ -153,25 +174,27 @@ class PostgresReportStore:
     def put(self, principal: Principal, report: ReportResponse, audit: AuditResponse) -> StoredReport:
         env_hash, env = environment_fingerprint()
         payload = _json_safe(report.model_dump(mode="json"))
+        # L'UUID est attribué avant l'insertion pour que le JSONB `results`
+        # porte le même `report_id` que la colonne `id` (source unique de vérité).
+        report_id = str(uuid.uuid4())
         with self._pool.connection() as conn:
             with conn.transaction():
                 tenant_id, subject_id = self._resolve(conn, principal)
                 self._enter_store_role(conn, tenant_id, subject_id)
                 env_row = conn.execute(
-                    "SELECT id, env_hash, code_commit, python_version,"
-                    "       numpy_version, scipy_version"
+                    "SELECT id, env_hash, code_commit, container_digest,"
+                    "       dependency_lock_hash, python_version, numpy_version,"
+                    "       scipy_version, highs_version, blas_lapack_info,"
+                    "       rng_algorithm"
                     "  FROM market.compute_env WHERE env_hash = %s",
                     (env_hash,),
                 ).fetchone()
-                if env_row is None or any(
-                    env_row[field] != env[field] for field in (
-                        "code_commit", "python_version", "numpy_version", "scipy_version"
-                    )
-                ):
+                if env_row is None or not _environment_matches(env_row, env):
                     raise _unregistered_environment()
                 env_id = env_row["id"]
                 results = {
                     **payload,
+                    "report_id": report_id,
                     "environment_id": env_hash,
                     "score_id": report.score_id,
                 }
@@ -182,13 +205,13 @@ class PostgresReportStore:
                 as_of = datetime.fromisoformat(report.as_of)
                 row = conn.execute(
                     "INSERT INTO private.risk_report"
-                    " (subject_id, tenant_id, as_of, horizon, formula_version,"
+                    " (id, subject_id, tenant_id, as_of, horizon, formula_version,"
                     "  input_hash, quality_status, results, score_id)"
-                    " VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s)"
+                    " VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s)"
                     " ON CONFLICT DO NOTHING"
                     " RETURNING id",
                     (
-                        subject_id, tenant_id, as_of, report.horizon,
+                        report_id, subject_id, tenant_id, as_of, report.horizon,
                         report.formula_version, report.input_hash,
                         _db_quality(report.status), Jsonb(results), report.score_id,
                     ),
@@ -227,21 +250,28 @@ class PostgresReportStore:
         return stored
 
     # -- lectures ------------------------------------------------------------
-    def _read(self, principal: Principal, sql: str, params: tuple) -> StoredReport:
+    def _read(self, principal: Principal, sql: str, params: tuple, *,
+              code: str = "report_not_found", message: str = "rapport introuvable") -> StoredReport:
         with self._pool.connection() as conn:
             with conn.transaction():
                 tenant_id, subject_id = self._resolve(conn, principal)
                 self._enter_store_role(conn, tenant_id, subject_id)
                 row = conn.execute(sql, params).fetchone()
                 if row is None:
-                    raise _not_found("report_not_found", "rapport introuvable")
+                    raise _not_found(code, message)
                 return self._load(conn, str(row["id"]), principal)
 
     def get(self, report_id: str, principal: Principal) -> StoredReport:
+        # Un identifiant non-UUID (ancien format `rr_*`, identifiant inconnu)
+        # est un rapport introuvable, jamais une erreur 500 de conversion.
+        try:
+            canonical = str(uuid.UUID(report_id))
+        except (ValueError, AttributeError, TypeError):
+            raise _not_found("report_not_found", "rapport introuvable") from None
         return self._read(
             principal,
             "SELECT id FROM private.risk_report WHERE id = %s",
-            (report_id,),
+            (canonical,),
         )
 
     def by_score_id(self, score_id: str, principal: Principal) -> StoredReport:
@@ -249,6 +279,8 @@ class PostgresReportStore:
             principal,
             "SELECT id FROM private.risk_report WHERE score_id = %s",
             (score_id,),
+            code="score_not_found",
+            message="score introuvable",
         )
 
     def _load(self, conn, report_id: str, principal: Principal) -> StoredReport:
@@ -267,18 +299,20 @@ class PostgresReportStore:
         if row is None:
             raise _not_found("report_not_found", "rapport introuvable")
         stored = row["results"] or {}
-        as_of = stored.get("as_of") or row["as_of"].isoformat()
-        status = stored.get("status") or row["quality_status"]
+        # Les colonnes de la table restent la source de vérité pour l'identité,
+        # les dates et le hash ; `results` ne fournit que ce qui n'a pas de
+        # colonne dédiée (métriques, statut fin, fraîcheur).
+        as_of = row["as_of"].isoformat()
         report = ReportResponse(
             report_id=str(row["id"]),
             score_id=row["score_id"] or stored.get("score_id", ""),
             as_of=as_of,
-            horizon=stored.get("horizon", row["horizon"]),
-            formula_version=stored.get("formula_version", row["formula_version"]),
-            status=status,
-            input_hash=stored.get("input_hash", row["input_hash"]),
+            horizon=row["horizon"],
+            formula_version=row["formula_version"],
+            status=stored.get("status") or row["quality_status"],
+            input_hash=row["input_hash"],
             input_snapshot_ids=stored.get("input_snapshot_ids", []),
-            environment_id=stored.get("environment_id", row["env_hash"]),
+            environment_id=row["env_hash"],
             data_quality=stored.get("data_quality", "unavailable"),
             staleness=stored.get("staleness", {
                 "status": "unknown", "max_age_s": None, "ttl_s": 0, "as_of": as_of

@@ -21,6 +21,7 @@ import os
 import platform
 import secrets
 import time
+from contextlib import asynccontextmanager
 from dataclasses import dataclass
 from typing import Annotated, Any, Callable
 
@@ -391,13 +392,19 @@ Auth = Annotated[Principal, Depends(_principal)]
 
 def _default_store():
     """Magasin en mémoire, ou persistant si ``POLYRISK_REPORT_STORE_DSN`` est défini."""
-    if os.environ.get("POLYRISK_REPORT_STORE_DSN"):
+    dsn = os.environ.get("POLYRISK_REPORT_STORE_DSN")
+    production = os.environ.get("POLYRISK_ENV") == "production"
+    if dsn:
         from adapters.report_store import store_from_env  # import différé
 
         store = store_from_env()
-        if store is not None:
-            return store
-    if os.environ.get("POLYRISK_ENV") == "production":
+        if store is None:  # DSN présent mais inexploitable : jamais de repli silencieux
+            raise RuntimeError(
+                "POLYRISK_REPORT_STORE_DSN est défini mais le magasin PostgreSQL "
+                "n'a pas pu être construit"
+            )
+        return store
+    if production:
         # ADR-0001 §6.10 : en production, l'absence de configuration PostgreSQL
         # est un refus de démarrage, jamais un repli mémoire silencieux.
         raise RuntimeError(
@@ -408,6 +415,13 @@ def _default_store():
 
 
 def create_app(*, secret: str | None = None, report_store: Any = None) -> FastAPI:
+    @asynccontextmanager
+    async def lifespan(app: FastAPI):
+        yield
+        close = getattr(app.state.reports, "close", None)
+        if callable(close):
+            close()
+
     app = FastAPI(
         title="POLYRISK API v1 (lecture seule)",
         version=FORMULA_VERSION,
@@ -415,6 +429,7 @@ def create_app(*, secret: str | None = None, report_store: Any = None) -> FastAP
             "Calcul de risque déterministe délégué à polyrisk.formulas. "
             "Aucune route d'ordre, de signature ou d'écriture on-chain."
         ),
+        lifespan=lifespan,
     )
     # Sans argument explicite, le secret vient de l'environnement (KMS en
     # production). Aucune valeur par défaut n'est inventée : sans secret, toutes
