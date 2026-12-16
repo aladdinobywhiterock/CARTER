@@ -18,6 +18,7 @@ import os
 import platform
 import secrets
 import time
+import threading
 from dataclasses import dataclass
 from typing import Annotated, Any, Callable
 
@@ -79,32 +80,36 @@ class ReportStore:
     def __init__(self) -> None:
         self._by_id: dict[str, "_StoredReport"] = {}
         self._by_key: dict[tuple[str, str, str], str] = {}
+        self._lock = threading.RLock()
 
     def put(self, principal: Principal, report: ReportResponse, audit: AuditResponse) -> "_StoredReport":
         key = (principal.tenant, principal.subject, report.input_hash)
-        existing = self._by_key.get(key)
-        if existing is not None:
-            return self._by_id[existing]
-        stored = _StoredReport(principal.tenant, principal.subject, report, audit)
-        self._by_id[report.report_id] = stored
-        self._by_key[key] = report.report_id
-        return stored
+        with self._lock:
+            existing = self._by_key.get(key)
+            if existing is not None:
+                return self._by_id[existing]
+            stored = _StoredReport(principal.tenant, principal.subject, report, audit)
+            self._by_id[report.report_id] = stored
+            self._by_key[key] = report.report_id
+            return stored
 
     def get(self, report_id: str, principal: Principal) -> "_StoredReport":
-        stored = self._by_id.get(report_id)
-        if stored is None or (stored.tenant, stored.subject) != (principal.tenant, principal.subject):
-            raise HTTPException(
-                status_code=status.HTTP_404_NOT_FOUND,
-                detail=_body("report_not_found", "rapport introuvable"),
-            )
-        return stored
+        with self._lock:
+            stored = self._by_id.get(report_id)
+            if stored is None or (stored.tenant, stored.subject) != (principal.tenant, principal.subject):
+                raise HTTPException(
+                    status_code=status.HTTP_404_NOT_FOUND,
+                    detail=_body("report_not_found", "rapport introuvable"),
+                )
+            return stored
 
     def by_score_id(self, score_id: str, principal: Principal) -> "_StoredReport":
-        for stored in self._by_id.values():
-            if (stored.tenant, stored.subject) != (principal.tenant, principal.subject):
-                continue
-            if stored.audit.score_id == score_id:
-                return stored
+        with self._lock:
+            for stored in self._by_id.values():
+                if (stored.tenant, stored.subject) != (principal.tenant, principal.subject):
+                    continue
+                if stored.audit.score_id == score_id:
+                    return stored
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
             detail=_body("score_not_found", "score introuvable"),
@@ -125,20 +130,22 @@ class Quota:
     def __init__(self, limit: int = QUOTA_LIMIT, window_s: float = QUOTA_WINDOW_S) -> None:
         self._limit, self._window = limit, window_s
         self._hits: dict[tuple[str, str, str], tuple[float, int]] = {}
+        self._lock = threading.Lock()
 
     def consume(self, principal: Principal, route: str) -> None:
-        now = time.monotonic()
-        key = (principal.tenant, principal.subject, route)
-        start, count = self._hits.get(key, (now, 0))
-        if now - start >= self._window:
-            start, count = now, 0
-        if count >= self._limit:
-            raise HTTPException(
-                status_code=status.HTTP_429_TOO_MANY_REQUESTS,
-                detail=_body("quota_exceeded", "quota de requêtes dépassé"),
-                headers={"Retry-After": str(int(self._window))},
-            )
-        self._hits[key] = (start, count + 1)
+        with self._lock:
+            now = time.monotonic()
+            key = (principal.tenant, principal.subject, route)
+            start, count = self._hits.get(key, (now, 0))
+            if now - start >= self._window:
+                start, count = now, 0
+            if count >= self._limit:
+                raise HTTPException(
+                    status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+                    detail=_body("quota_exceeded", "quota de requêtes dépassé"),
+                    headers={"Retry-After": str(int(self._window))},
+                )
+            self._hits[key] = (start, count + 1)
 
 
 # ---------------------------------------------------------------------------
