@@ -1,6 +1,6 @@
 # ADR-0001 — Contrat de persistance PostgreSQL des rapports API
 
-- Statut : proposé, en attente de validation technique
+- Statut : décision technique retenue pour le registre d'identité ; adaptateur et autorité d'authentification restent à implémenter
 - Date : 2026-12-16
 - Périmètre : API POLYRISK v1, rapports et provenance
 - Sécurité : strictement analytique / lecture seule vis-à-vis des comptes et marchés
@@ -25,7 +25,7 @@ Un adaptateur doit recevoir un contexte authentifié résolu par une source d'id
 - `subject_id` : UUID existant dans `private.subject`, associé au tenant par un registre d'identité explicite ;
 - `env_id` : identifiant `market.compute_env.id` correspondant exactement à l'empreinte du binaire, du commit, du lockfile et des versions de calcul.
 
-Le schéma actuel n'a pas de relation tenant-subject. Avant d'activer le stockage partagé, ajouter une table de liaison tenant/identité, par exemple `private.tenant_subject(tenant_id uuid, subject_id uuid, issuer text, issuer_subject text, created_at timestamptz, revoked_at timestamptz)`, avec contrainte d'unicité sur `(tenant_id, issuer, issuer_subject)`, FK vers `private.subject`, politiques RLS et fonctions d'accès contrôlées. Les types et le cycle de vie des tenants doivent être définis avec le modèle de compte avant migration ; ne pas créer cette table par hypothèse sans décision sur la gestion des tenants.
+Le registre est maintenant défini par la migration `0064_api_tenant_identity_registry.sql` : `private.tenant` conserve la paire opaque `(issuer, external_tenant)` et `private.tenant_subject` lie `(tenant_id, issuer_subject)` à un UUID interne `private.subject.id`. Les valeurs externes restent des chaînes opaques ; aucune conversion/hash en UUID n'est autorisée. Les liaisons sont révocables sans effacer l'historique. La migration n'accorde aucun droit de lecture aux rôles API : l'adaptateur ne doit pas interroger directement ces tables tant qu'un résolveur d'identité de confiance, séparé du rôle de stockage des rapports, n'est pas en place. Ce découplage évite de traiter un claim JWT comme preuve d'identité DB.
 
 Si le modèle métier décide qu'un sujet est global et qu'il n'existe pas de tenant, documenter explicitement cette décision et revoir l'isolation actuelle plutôt que d'ajouter un mapping artificiel.
 
