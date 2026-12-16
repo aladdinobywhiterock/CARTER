@@ -244,7 +244,7 @@ def test_asymmetric_correlation_is_refused(client: TestClient) -> None:
 
 def test_quota_is_atomic_under_concurrent_requests() -> None:
     quota = type(create_app(secret=SECRET).state.quota)(limit=7, window_s=60.0)
-    principal = Principal(tenant="tenant-a", subject="user-1", roles=["viewer", "analyst"])
+    principal = Principal(subject="user-1", tenant="tenant-a", roles=frozenset({"viewer", "analyst"}), token_id="concurrency-test")
 
     def attempt() -> bool:
         try:
