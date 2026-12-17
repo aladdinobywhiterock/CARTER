@@ -188,3 +188,50 @@ def test_fetch_result_rejects_hash_mismatch() -> None:
             request_hash="0" * 64, observed_at=datetime.now(timezone.utc),
             http_status=200,
         )
+
+
+
+def test_declared_oversized_content_length_rejected_before_body_read() -> None:
+    class UnreadableBody(httpx.SyncByteStream):
+        def __iter__(self):
+            raise AssertionError("response body must not be read")
+
+        def close(self) -> None:
+            pass
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        return httpx.Response(
+            200,
+            stream=UnreadableBody(),
+            headers={
+                "content-type": "application/json",
+                "content-length": "513",
+            },
+        )
+
+    with _transport(handler, max_bytes=512) as transport:
+        with pytest.raises(TransportError, match="au-delà de la borne"):
+            transport.get_json("gamma-api.polymarket.com", "/markets")
+
+
+@pytest.mark.parametrize("headers", [{}, {"content-length": "1"}])
+def test_oversized_stream_rejected_even_without_trustworthy_content_length(headers) -> None:
+    class OversizedBody(httpx.SyncByteStream):
+        def __iter__(self):
+            yield b'{"blob":"'
+            yield b"x" * 1024
+            yield b'"}'
+
+        def close(self) -> None:
+            pass
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        return httpx.Response(
+            200,
+            stream=OversizedBody(),
+            headers={"content-type": "application/json", **headers},
+        )
+
+    with _transport(handler, max_bytes=512) as transport:
+        with pytest.raises(TransportError, match="au-delà de la borne"):
+            transport.get_json("gamma-api.polymarket.com", "/markets")
