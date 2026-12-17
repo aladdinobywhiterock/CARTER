@@ -19,6 +19,9 @@ ROOT = Path(__file__).resolve().parents[2]
 MIGRATION_0065 = (
     ROOT / "schema" / "migrations" / "0065_api_report_store.sql"
 ).read_text(encoding="utf-8")
+MIGRATION_0066 = (
+    ROOT / "schema" / "migrations" / "0066_api_db_identity.sql"
+).read_text(encoding="utf-8")
 ADAPTER = ROOT / "adapters" / "report_store.py"
 APP = ROOT / "api" / "app.py"
 
@@ -145,4 +148,52 @@ def test_persistence_extra_and_artifacts_are_packaged():
     assert {"psycopg", "psycopg-pool"} <= names
     manifest = (ROOT / "pyproject.toml").read_text(encoding="utf-8")
     assert "0065_api_report_store.sql" in manifest
+    assert "0066_api_db_identity.sql" in manifest
     assert "adapters*" in manifest
+
+
+# -- SEC-02 (migration 0066) : identité RLS dérivée de session_user -------------
+
+def test_0066_binds_rls_context_to_session_user_not_guc():
+    norm = _norm(MIGRATION_0066)
+    assert "create table if not exists private.api_db_principal" in norm
+    assert "role_name name primary key" in norm
+    assert "alter table private.api_db_principal enable row level security" in norm
+    assert "revoke all on private.api_db_principal from public" in norm
+    assert ("revoke all on private.api_db_principal "
+            "from polyrisk_report_store, polyrisk_identity_resolver") in norm
+    assert "where p.role_name = session_user::name" in norm
+    assert "create or replace function private.resolve_api_identity_for_session(" in norm
+    assert "and p.role_name = session_user::name" in norm
+    # Les policies du rôle de stockage lisent le contexte lié à session_user.
+    assert norm.count("subject_id = private.current_db_subject()") == 5
+    assert norm.count("tenant_id = private.current_db_tenant()") == 5
+    for policy in ("report_store_read on private.risk_report",
+                   "report_store_write on private.risk_report",
+                   "report_store_read on private.risk_report_provenance",
+                   "report_store_write on private.risk_report_provenance",
+                   "report_store_write on private.report_input"):
+        assert f"create policy {policy}" in norm
+    # Aucune policy report_store_* de 0066 ne dépend des GUC.
+    for block in re.findall(r"create policy report_store_[^;]+;", norm):
+        assert "current_setting" not in block, block
+        assert "current_subject()" not in block and "current_tenant()" not in block
+    # L'ancien résolveur non lié à session_user est retiré au rôle applicatif.
+    assert ("revoke execute on function private.resolve_api_identity(text, text, text) "
+            "from polyrisk_identity_resolver") in norm
+    # Le nouveau résolveur n'est accordé qu'au résolveur d'identité.
+    assert ("grant execute on function private.resolve_api_identity_for_session(text, text, text) "
+            "to polyrisk_identity_resolver") in norm
+    assert norm.count("grant execute on function private.resolve_api_identity_for_session") == 1
+
+
+def test_0066_is_packaged_and_adapter_writes_no_identity_guc():
+    source = ADAPTER.read_text(encoding="utf-8")
+    assert "resolve_api_identity_for_session" in source
+    assert "set_config" not in source
+    assert "current_setting" not in source
+    # Le contexte de session n'est plus positionné par l'adaptateur (hors commentaires).
+    code_lines = [line.split("#", 1)[0] for line in source.splitlines()]
+    code = "\n".join(code_lines)
+    assert "polyrisk.tenant_id" not in code and "polyrisk.subject_id" not in code
+    assert "private.current_db_tenant" not in code

@@ -1,6 +1,6 @@
 # ADR-0001 — Contrat de persistance PostgreSQL des rapports API
 
-- Statut : décision technique retenue pour le registre d'identité ; adaptateur et autorité d'authentification restent à implémenter
+- Statut : décision technique retenue ; adaptateur et autorité d'authentification implémentés (0064, 0065), contexte RLS non forgeable lié à `session_user` (0066, SEC-02)
 - Date : 2026-12-16
 - Périmètre : API POLYRISK v1, rapports et provenance
 - Sécurité : strictement analytique / lecture seule vis-à-vis des comptes et marchés
@@ -67,6 +67,7 @@ Toute erreur de provenance doit rollback le rapport. Pas de fallback silencieux 
 - Le rôle applicatif ne reçoit pas de SELECT global sur les tables privées.
 - RLS et/ou fonctions SECURITY DEFINER étroites appliquent le périmètre ; les privilèges d'exécution et search_path sont durcis.
 - Ne pas considérer une GUC fournie par le même rôle applicatif comme une identité forte sans menace explicitement traitée.
+- SEC-02 (migration 0066) : l'identité RLS de la persistance API est dérivée de `session_user` (rôle de connexion authentifié par PostgreSQL / RDS IAM Auth), lié à un couple `(tenant, sujet)` dans `private.api_db_principal`. Un service qui exécute du SQL peut toujours poser `polyrisk.tenant_id`/`polyrisk.subject_id`, mais les policies `report_store_*` ignorent ces GUC. Un rôle de connexion = une identité ; un rôle compromis ne peut pas changer de tenant/sujet.
 - Les rapports et leur provenance restent append-only conformément aux triggers de rétention.
 - L'API ne reçoit aucun accès d'écriture sur les tables de marché, les comptes externes, les ordres, les transactions, les signatures ou les transferts.
 
@@ -97,4 +98,4 @@ Exécuter sous PostgreSQL 16 réel, sans skip :
 
 ## 8. Critère de sortie
 
-Le stockage PostgreSQL n'est déclaré opérationnel qu'après réussite de tous les tests ci-dessus dans la CI PG16 et preuve de configuration réelle de l'environnement. Tant que le registre tenant-subject et l'identité d'environnement ne sont pas définis, la persistance partagée reste bloquée par conception.
+Le stockage PostgreSQL n'est déclaré opérationnel qu'après réussite de tous les tests ci-dessus dans la CI PG16 et preuve de configuration réelle de l'environnement. Les tests SEC-02 (`test_api_report_store.py`, `test_non_superuser_owner.py`, `test_persistence_adr_contract.py`) prouvent le modèle `session_user` sur PG16 local ; la preuve d'authentification RDS IAM réelle reste à faire lors du déploiement AWS.

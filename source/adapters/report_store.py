@@ -2,15 +2,18 @@
 
 Le magasin applique le contrat de persistance retenu :
   * la chaîne JWT ``(issuer, tenant, subject)`` n'est jamais convertie en UUID ;
-    elle est résolue par ``private.resolve_api_identity`` (registre 0064) ;
+    elle est résolue par ``private.resolve_api_identity_for_session``, qui
+    n'accepte que l'identité liée au rôle de connexion (registre 0064) ;
   * ``env_id`` est résolu par empreinte exacte dans ``market.compute_env`` ;
     un environnement inconnu ou différent fait échouer la création ;
   * rapport, provenance et références ``report_input`` sont écrits dans une
     seule transaction ;
   * ``private.risk_report.id`` (UUID DB) devient le ``report_id`` API ; le
     ``score_id`` dérivé est conservé dans une colonne dédiée ;
-  * toutes les lectures passent par la RLS de ``polyrisk_report_store`` limitée
-    au sujet ET au locataire de la session.
+  * toutes les lectures passent par la RLS de ``polyrisk_report_store`` : le
+    contexte (locataire ET sujet) provient du rôle de connexion authentifié
+    ``session_user`` lié dans ``private.api_db_principal`` (migration 0066),
+    jamais d'un GUC que le service pourrait forger.
 
 Ce module vit hors de ``api/`` : le paquet API reste sans pilote SQL (garde AST).
 """
@@ -123,7 +126,9 @@ class PostgresReportStore:
 
     Le compte de connexion doit être membre de ``polyrisk_identity_resolver`` et
     de ``polyrisk_report_store`` (rôles NOLOGIN) ; l'adaptateur endosse chacun
-    pour sa partie dans la même transaction.
+    pour sa partie dans la même transaction. Son rôle de connexion
+    (``session_user``, par ex. adossé à RDS IAM Auth) doit être enregistré dans
+    ``private.api_db_principal`` pour le couple (tenant, sujet) qu'il sert.
     """
 
     def __init__(
@@ -152,23 +157,24 @@ class PostgresReportStore:
         self._pool.close()
 
     # -- contexte ------------------------------------------------------------
+    # SEC-02 (migration 0066) : l'identité RLS n'est plus portée par des GUC
+    # (`polyrisk.tenant_id`/`polyrisk.subject_id`) que le service pourrait
+    # forger. La policy se fonde sur `session_user` (rôle de connexion
+    # authentifié par PostgreSQL / RDS IAM Auth) via `private.api_db_principal`.
+    # Le JWT n'est accepté que s'il désigne exactement cette identité liée.
     def _resolve(self, conn, principal: Principal) -> tuple[str, str]:
         conn.execute(f"SET LOCAL ROLE {self._identity_role}")
         row = conn.execute(
-            "SELECT tenant_id, subject_id FROM private.resolve_api_identity(%s,%s,%s)",
+            "SELECT tenant_id, subject_id"
+            "  FROM private.resolve_api_identity_for_session(%s,%s,%s)",
             (self._issuer, principal.tenant, principal.subject),
         ).fetchone()
         if row is None:
             raise _identity_error()
         return str(row["tenant_id"]), str(row["subject_id"])
 
-    def _enter_store_role(self, conn, tenant_id: str, subject_id: str) -> None:
+    def _enter_store_role(self, conn) -> None:
         conn.execute(f"SET LOCAL ROLE {self._store_role}")
-        conn.execute(
-            "SELECT set_config('polyrisk.subject_id', %s, true),"
-            "       set_config('polyrisk.tenant_id', %s, true)",
-            (subject_id, tenant_id),
-        )
 
     # -- écriture ------------------------------------------------------------
     def put(self, principal: Principal, report: ReportResponse, audit: AuditResponse) -> StoredReport:
@@ -180,7 +186,7 @@ class PostgresReportStore:
         with self._pool.connection() as conn:
             with conn.transaction():
                 tenant_id, subject_id = self._resolve(conn, principal)
-                self._enter_store_role(conn, tenant_id, subject_id)
+                self._enter_store_role(conn)
                 env_row = conn.execute(
                     "SELECT id, env_hash, code_commit, container_digest,"
                     "       dependency_lock_hash, python_version, numpy_version,"
@@ -254,8 +260,8 @@ class PostgresReportStore:
               code: str = "report_not_found", message: str = "rapport introuvable") -> StoredReport:
         with self._pool.connection() as conn:
             with conn.transaction():
-                tenant_id, subject_id = self._resolve(conn, principal)
-                self._enter_store_role(conn, tenant_id, subject_id)
+                self._resolve(conn, principal)
+                self._enter_store_role(conn)
                 row = conn.execute(sql, params).fetchone()
                 if row is None:
                     raise _not_found(code, message)

@@ -61,9 +61,9 @@ La migration est transactionnelle : en cas d'erreur pendant son exécution, Post
 
 ## 7. Limite d'identité RLS
 
-Les policies s'appuient sur `polyrisk.subject_id`, un GUC de session. Ce mécanisme évite les oublis de filtre dans les requêtes applicatives mais ne résiste pas à la compromission complète d'un service partagé capable de définir ce GUC. La mise en service multi-tenant exige une identité DB/proxy cryptographiquement vérifiable ou une isolation des connexions/tenants.
+Les policies Crowd s'appuient sur `polyrisk.subject_id`, un GUC de session. Ce mécanisme évite les oublis de filtre dans les requêtes applicatives mais ne résiste pas à la compromission complète d'un service partagé capable de définir ce GUC. Pour la persistance des rapports API, SEC-02 (migration 0066) remplace ce GUC par une identité dérivée de `session_user` ; la mise en service multi-tenant exige un rôle de connexion par identité (RDS IAM Auth) enregistré dans `private.api_db_principal`.
 
-## 8. Persistance des rapports API (migrations 0064 et 0065, ADR-0001)
+## 8. Persistance des rapports API (migrations 0064, 0065 et 0066, ADR-0001)
 
 ADR-0001 fixe le contrat. L'API n'écrit pas dans PostgreSQL en convertissant les chaînes JWT en UUID : elle résout le contexte par le registre `private.tenant` / `private.tenant_subject` (migration 0064), puis écrit rapport, provenance et références d'entrée dans les tables existantes (`private.risk_report`, `private.risk_report_provenance`, `private.report_input`).
 
@@ -74,6 +74,7 @@ Appliquée après 0064 :
 ```bash
 psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f schema/migrations/0064_api_tenant_identity_registry.sql
 psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f schema/migrations/0065_api_report_store.sql
+psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f schema/migrations/0066_api_db_identity.sql
 ```
 
 Elle est additive et rejouable. Contenu :
@@ -83,7 +84,17 @@ Elle est additive et rejouable. Contenu :
 - fonction `private.resolve_api_identity(issuer, tenant_externe, sujet_externe)` `SECURITY DEFINER`, `search_path` figé, qui refuse tenant/liaison révoqués, sujet effacé, clé détruite ou rétention échue ;
 - rôle `polyrisk_identity_resolver` : seul à appeler le résolveur, aucun accès aux tables de rapports ;
 - rôle `polyrisk_report_store` : INSERT/SELECT sur les trois tables de rapports, SELECT sur `market.compute_env`, aucune lecture du registre ni du sujet, aucun UPDATE/DELETE ;
-- RLS par sujet **et** locataire sur `risk_report`, `risk_report_provenance`, `report_input` (GUC `polyrisk.tenant_id`) ; les policies `engine_write` préservent l'accès de `polyrisk_engine` aux rapports sans sujet (`subject_id IS NULL`, rapports hypothétiques).
+- RLS par sujet **et** locataire sur `risk_report`, `risk_report_provenance`, `report_input` ; les policies `engine_write` préservent l'accès de `polyrisk_engine` aux rapports sans sujet (`subject_id IS NULL`, rapports hypothétiques).
+
+### Migration 0066 (SEC-02)
+
+Additive, appliquée après 0065 sous le propriétaire des objets :
+
+- `private.api_db_principal(role_name PK, tenant_id, subject_id, revoked_at)` : lie un rôle de connexion (`session_user`) à une identité ; `ENABLE ROW LEVEL SECURITY`, aucun droit pour `PUBLIC`, `polyrisk_report_store` ni `polyrisk_identity_resolver`.
+- `private.resolve_api_identity_for_session(issuer, tenant_externe, sujet_externe)` (`SECURITY DEFINER`) : n'accepte que l'identité liée à `session_user`, refuse principal/tenant/liaison révoqués, sujet effacé, clé détruite ou rétention échue ; seul `polyrisk_identity_resolver` l'exécute. L'ancien `resolve_api_identity` lui est retiré.
+- Policies `report_store_read`/`report_store_write` réécrites sur `private.current_db_tenant()`/`private.current_db_subject()` (dérivées de `session_user`) au lieu des GUC `polyrisk.*`, qui sont désormais ignorés pour ce rôle.
+
+Un rôle de connexion = un couple (tenant, sujet). En production, le rôle de connexion est authentifié par RDS et adossé à RDS IAM Auth ; le registre `private.api_db_principal` est administré par le propriétaire. Un compte membre des rôles de stockage mais absent du registre obtient `403 identity_not_registered`.
 
 ### Activation côté API
 
@@ -94,7 +105,7 @@ export POLYRISK_REPORT_STORE_DSN='host=... dbname=... user=... password=...'
 export POLYRISK_ENV=production        # sans DSN : refus de démarrage
 ```
 
-Le compte de connexion doit être membre de `polyrisk_identity_resolver` et `polyrisk_report_store`. L'adaptateur (`adapters/report_store.py`) ouvre le pool, endosse chaque rôle `LOCAL` à la transaction, résout l'identité, vérifie l'empreinte d'environnement, puis écrit les trois tables dans une seule transaction. `ON CONFLICT DO NOTHING` + relecture assure la déduplication entre workers.
+Le compte de connexion doit être membre de `polyrisk_identity_resolver` et `polyrisk_report_store`, et enregistré dans `private.api_db_principal` pour le couple (tenant, sujet) servi. L'adaptateur (`adapters/report_store.py`) ouvre le pool, endosse chaque rôle `LOCAL` à la transaction, résout l'identité via `resolve_api_identity_for_session`, vérifie l'empreinte d'environnement, puis écrit les trois tables dans une seule transaction. `ON CONFLICT DO NOTHING` + relecture assure la déduplication entre workers.
 
 ### Identité et environnement
 
@@ -104,7 +115,7 @@ Le compte de connexion doit être membre de `polyrisk_identity_resolver` et `pol
 
 ### Limites qui restent ouvertes
 
-- L'identité reste portée par un GUC de session posé par le même rôle applicatif après résolution : la RLS protège des oublis de filtre, pas d'un service compromis (SEC-02). Un proxy d'identité à preuve cryptographique reste requis avant une exploitation multi-tenant à forte assurance.
+- L'identité de la persistance API est liée à `session_user` (migration 0066) : un service compromis qui exécute du SQL ne peut pas changer de tenant/sujet via un GUC. La preuve d'authentification RDS IAM réelle reste à faire au déploiement AWS. Les policies Crowd (prévisions) gardent le GUC `polyrisk.subject_id` et restent hors du périmètre SEC-02.
 - La provenance est limitée aux `source_snapshot_id` fournis par le contrat API (`kind = market_snapshot`) ; les références `rules_version`, `market_terms_version`, etc. ne sont pas transmises par l'API actuelle.
 - La redirection du regroupement multi-tenant du registre, la politique de rétention des rapports API et l'effacement par sujet restent à traiter avec la privacy (le rattachement à `private.subject` rend le rapport supprimable en cascade après effacement du sujet).
 - KMS/HSM (DB-06), stockage WORM (DB-05), G0/G1/G2 : inchangés, production NO-GO.

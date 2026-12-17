@@ -243,7 +243,7 @@ Le schéma cible d'installation neuve est `schema/schema_v0.6.sql` pour PostgreS
 | Triggers `BEFORE TRUNCATE` sur toutes les tables append-only ou à rétention (v0.6) | v0.5 n'avait que des triggers ligne : `TRUNCATE` les contournait |
 | Combos : jambes de la même plateforme, au moins 2 jambes au COMMIT (v0.6) | Un combo pouvait mêler des plateformes ou n'avoir aucune jambe |
 | Score et `p_market` rattachés au token YES ; `supersedes` borné (v0.6) | `p` est P(YES) : une cote ou un règlement du token NO inversait le score |
-| Rôles et RLS (`roles_v0.6.sql`) | Moindre privilège ; RLS contre les bugs applicatifs, pas contre un service compromis |
+| Rôles et RLS (`roles_v0.6.sql`) | Moindre privilège ; RLS Crowd contre les bugs applicatifs ; persistance API liée à `session_user` (0066, SEC-02) |
 
 Le schéma est un **DDL cible pour installation neuve**, pas un script de migration des tables v0.4. `source_content.payload_uri` suppose un stockage objet externe avec Object Lock/versioning et vérification de hash au rejeu. Une contrainte `exactly_one` confirmée couvre l'ensemble des marchés catalogués pour son événement et sa plateforme ; une insertion, un déplacement ou un changement du marqueur « autre » déclenche une nouvelle validation différée. Toute modification de membre ou de version de règles invalide automatiquement la contrainte confirmée et exige une revue avant réactivation. Les règles effectives sont concaténées dans un ordre déterministe (base active, puis contextes triés par `priority`, `valid_from`, `id`) ; le hash porte sur le texte effectif exact en UTF-8. Les ancrages Merkle des lots doivent être recalculés et vérifiés par un service externe : la base contrôle leur présence, leur cardinalité et les transitions, mais ne prouve pas elle-même la vérité de l'ancrage externe.
 
@@ -960,7 +960,7 @@ Méthode : chaque défaut est reproduit par un test qui **échoue sur le module 
 
 **Ce qui n'est PAS validé.**
 
-- La RLS par paramètre de session protège des bugs applicatifs ; un service compromis peut fixer lui-même `polyrisk.subject_id`.
+- La RLS Crowd par paramètre de session protège des bugs applicatifs ; un service compromis peut fixer lui-même `polyrisk.subject_id`. Pour les rapports API, SEC-02 (0066) dérive le contexte de `session_user` (`private.api_db_principal`) : GUC ignoré, rôle de connexion = identité.
 - Les fonctions `SECURITY DEFINER` doivent appartenir à un rôle non superutilisateur en production (contrôlé par test).
 - **Décision ouverte :** aucune borne d'âge sur la cote `p_market` d'une prévision (une cote `ok` vieille de plusieurs jours est acceptée). Une borne trop courte bloque les contributeurs entre deux snapshots ; le choix est un arbitrage produit.
 - Aucun appel réel aux API, aucun backtest sur données de marché, aucune migration des données v0.4, aucun test de restauration, de KMS/HSM ni d'egress.

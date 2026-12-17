@@ -37,7 +37,8 @@ def test_schema_roles_and_definer_triggers_work_without_superuser():
         cl.psql("np", "GRANT CREATE ON DATABASE np TO polyrisk_owner; SET ROLE polyrisk_owner;\n" + SCHEMA.read_text(encoding="utf-8"))
         cl.psql("np", "SET ROLE polyrisk_owner;\n" + ROLES.read_text(encoding="utf-8"))
         migrations = _ROOT / "schema" / "migrations"
-        for name in ("0064_api_tenant_identity_registry.sql", "0065_api_report_store.sql"):
+        for name in ("0064_api_tenant_identity_registry.sql", "0065_api_report_store.sql",
+                     "0066_api_db_identity.sql"):
             cl.psql("np", "SET ROLE polyrisk_owner;\n" + (migrations / name).read_text(encoding="utf-8"))
         cl.psql("np", "SET ROLE polyrisk_owner;\n" + seed)
         # ingest ferme une version : la garde SECURITY DEFINER lit private.report_input avec les droits du propriétaire

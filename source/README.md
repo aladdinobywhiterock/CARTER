@@ -60,7 +60,7 @@ Après sauvegarde vérifiée et répétition sur un clone, appliquer `schema/mig
 - `polyrisk_scorer` lit après révélation uniquement les colonnes nécessaires au scoring ; il n'a pas accès aux textes chiffrés, au `payload_key_id`, aux handles ou aux métadonnées sujet.
 - `forecaster_is_current_subject()` refuse un sujet effacé, expiré ou dont la clé est détruite.
 
-**Limite importante :** l'identité sujet est encore transmise par le GUC `polyrisk.subject_id`. Cela protège contre les bugs de filtrage, pas contre une compromission totale du service partagé capable de définir le GUC. Une bêta multi-tenant à menace élevée exige une identité DB/proxy vérifiable ou une isolation des connexions/tenants.
+**Limite importante :** pour les prévisions Crowd, l'identité sujet est encore transmise par le GUC `polyrisk.subject_id`. Cela protège contre les bugs de filtrage, pas contre une compromission totale du service partagé capable de définir le GUC. Pour la persistance des rapports API, SEC-02 (migration 0066) lie le contexte RLS à `session_user` via `private.api_db_principal` : un GUC forgé est ignoré, un rôle de connexion = un couple (tenant, sujet). La preuve RDS IAM réelle reste à faire au déploiement AWS.
 
 ## État de validation de cette livraison
 
