@@ -75,6 +75,7 @@ Appliquée après 0064 :
 psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f schema/migrations/0064_api_tenant_identity_registry.sql
 psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f schema/migrations/0065_api_report_store.sql
 psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f schema/migrations/0066_api_db_identity.sql
+psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f schema/migrations/0067_worm_object_lock.sql
 ```
 
 Elle est additive et rejouable. Contenu :
@@ -95,6 +96,16 @@ Additive, appliquée après 0065 sous le propriétaire des objets :
 - Policies `report_store_read`/`report_store_write` réécrites sur `private.current_db_tenant()`/`private.current_db_subject()` (dérivées de `session_user`) au lieu des GUC `polyrisk.*`, qui sont désormais ignorés pour ce rôle.
 
 Un rôle de connexion = un couple (tenant, sujet). En production, le rôle de connexion est authentifié par RDS et adossé à RDS IAM Auth ; le registre `private.api_db_principal` est administré par le propriétaire. Un compte membre des rôles de stockage mais absent du registre obtient `403 identity_not_registered`.
+
+### Migration 0067 (DB-05 — WORM)
+
+Additive, appliquée après 0066 sous le propriétaire des objets :
+
+- `private.worm_entry` : une ligne par objet déposé dans un bucket S3 verrouillé (mode `COMPLIANCE` uniquement), avec `bucket`, `object_key`, `object_version_id`, `content_hash`, `manifest_hash`, `retain_until`, `locked_at`, `prev_hash`, `entry_hash`. Chaîne de preuve SHA-256 calculée par trigger (`worm_entry_chain_guard`), sérialisée par verrou consultatif par rapport. Un trigger refuse tout `UPDATE` et toute suppression avant `retain_until` ET avant effacement/échéance du sujet (`worm_entry_immutable`). RLS sur `private.current_db_subject()`/`current_db_tenant()` ; le rôle de stockage n'a que `SELECT` et `INSERT` (colonnes de preuve).
+- `private.verify_worm_chain(report_id)` recalcule la chaîne (`SECURITY INVOKER`, la RLS s'applique) : `ok = false` en cas d'altération ou d'entrée manquante.
+- `adapters/worm_store.py` : la couche de déploiement dépose l'objet S3 puis appelle `record_worm_object(...)` avec l'identifiant de version rendu par S3.
+
+La base ne déplace pas l'objet : la garantie « ne peut pas être modifié/supprimé » vient d'Object Lock COMPLIANCE côté S3 ; la base garantit la preuve, l'immuabilité de l'enregistrement et la détection d'altération.
 
 ### Activation côté API
 
@@ -118,4 +129,6 @@ Le compte de connexion doit être membre de `polyrisk_identity_resolver` et `pol
 - L'identité de la persistance API est liée à `session_user` (migration 0066) : un service compromis qui exécute du SQL ne peut pas changer de tenant/sujet via un GUC. La preuve d'authentification RDS IAM réelle reste à faire au déploiement AWS. Les policies Crowd (prévisions) gardent le GUC `polyrisk.subject_id` et restent hors du périmètre SEC-02.
 - La provenance est limitée aux `source_snapshot_id` fournis par le contrat API (`kind = market_snapshot`) ; les références `rules_version`, `market_terms_version`, etc. ne sont pas transmises par l'API actuelle.
 - La redirection du regroupement multi-tenant du registre, la politique de rétention des rapports API et l'effacement par sujet restent à traiter avec la privacy (le rattachement à `private.subject` rend le rapport supprimable en cascade après effacement du sujet).
-- KMS/HSM (DB-06), stockage WORM (DB-05), G0/G1/G2 : inchangés, production NO-GO.
+- KMS (DB-06) : le code PS256 et l'anneau de `kid` sont livrés et testés ; le provisionnement AWS KMS (clé asymétrique, politique IAM, CloudTrail, rotation opérationnelle) reste à démontrer.
+- WORM (DB-05) : migration, adaptateur et preuve en base livrés ; la configuration réelle du bucket S3 (Object Lock COMPLIANCE, versioning, rétention) et le dépôt effectif par la couche de déploiement restent à démontrer.
+- G0/G1/G2 : critères et états dans `QUALIFICATION_GATES_v0.6.6.md` ; décisions non signées, production NO-GO.

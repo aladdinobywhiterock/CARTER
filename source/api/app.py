@@ -372,8 +372,9 @@ def _principal(
     request: Request,
     credentials: Annotated[HTTPAuthorizationCredentials | None, Depends(_SECURITY)],
 ) -> Principal:
+    keyring = getattr(request.app.state, "kms_keyring", None)
     secret = getattr(request.app.state, "secret", None)
-    if not secret:
+    if keyring is None and not secret:
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
             detail=_body("server_misconfigured", "secret API non configuré (KMS/secret manager requis)"),
@@ -385,6 +386,8 @@ def _principal(
             headers={"WWW-Authenticate": "Bearer"},
         )
     try:
+        if keyring is not None:
+            return keyring.verify_token(credentials.credentials)
         return verify_token(secret, credentials.credentials)
     except AuthError as exc:
         raise HTTPException(
@@ -421,7 +424,7 @@ def _default_store():
     return ReportStore()
 
 
-def create_app(*, secret: str | None = None, report_store: Any = None) -> FastAPI:
+def create_app(*, secret: str | None = None, report_store: Any = None, kms_keyring: Any = None) -> FastAPI:
     @asynccontextmanager
     async def lifespan(app: FastAPI):
         yield
@@ -442,7 +445,14 @@ def create_app(*, secret: str | None = None, report_store: Any = None) -> FastAP
     # production). Aucune valeur par défaut n'est inventée : sans secret, toutes
     # les routes authentifiées échouent en 500 `server_misconfigured`.
     app.state.secret = secret or os.environ.get("POLYRISK_SECRET") or None
+    app.state.kms_keyring = kms_keyring
+    # Le client AWS KMS est fourni par la couche de déploiement via injection.
+    # L'API ne dépend pas d'un SDK cloud et n'ouvre aucun accès réseau implicite.
+    # Valider d'abord le stockage persistant : l'absence de DSN en production
+    # doit produire son erreur dédiée, indépendamment de la configuration KMS.
     app.state.reports = report_store if report_store is not None else _default_store()
+    if os.environ.get("POLYRISK_ENV") == "production" and app.state.kms_keyring is None:
+        raise RuntimeError("POLYRISK_KMS_KEY_RING et POLYRISK_KMS_ACTIVE_KID sont obligatoires en production")
     app.state.quota = Quota()
     app.state.environment_id = os.environ.get("POLYRISK_ENVIRONMENT_ID", "local-dev")
     app.state.code_commit = os.environ.get("POLYRISK_CODE_COMMIT", "")
