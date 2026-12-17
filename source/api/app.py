@@ -448,9 +448,11 @@ def create_app(*, secret: str | None = None, report_store: Any = None, kms_keyri
     app.state.kms_keyring = kms_keyring
     # Le client AWS KMS est fourni par la couche de déploiement via injection.
     # L'API ne dépend pas d'un SDK cloud et n'ouvre aucun accès réseau implicite.
+    # Valider d'abord le stockage persistant : l'absence de DSN en production
+    # doit produire son erreur dédiée, indépendamment de la configuration KMS.
+    app.state.reports = report_store if report_store is not None else _default_store()
     if os.environ.get("POLYRISK_ENV") == "production" and app.state.kms_keyring is None:
         raise RuntimeError("POLYRISK_KMS_KEY_RING et POLYRISK_KMS_ACTIVE_KID sont obligatoires en production")
-    app.state.reports = report_store if report_store is not None else _default_store()
     app.state.quota = Quota()
     app.state.environment_id = os.environ.get("POLYRISK_ENVIRONMENT_ID", "local-dev")
     app.state.code_commit = os.environ.get("POLYRISK_CODE_COMMIT", "")
