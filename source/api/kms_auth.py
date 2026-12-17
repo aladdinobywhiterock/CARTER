@@ -7,12 +7,10 @@ rotation is not supported for asymmetric keys).
 from __future__ import annotations
 
 import base64
-import hashlib
 import json
 import re
 import secrets
 import time
-from dataclasses import dataclass
 from typing import Iterable, Mapping
 
 from cryptography.hazmat.primitives import hashes, serialization
@@ -38,19 +36,6 @@ def _b64d(value: str) -> bytes:
 
 def _json_segment(value: dict) -> str:
     return _b64e(json.dumps(value, separators=(",", ":"), sort_keys=True).encode())
-
-
-def _signing_input(token: str) -> bytes:
-    parts = token.split(".")
-    if len(parts) != 3:
-        raise KMSAuthError("malformed JWT")
-    return (parts[0] + "." + parts[1]).encode("ascii")
-
-
-@dataclass(frozen=True)
-class KMSKey:
-    kid: str
-    key_id: str
 
 
 class KMSJWTKeyRing:
