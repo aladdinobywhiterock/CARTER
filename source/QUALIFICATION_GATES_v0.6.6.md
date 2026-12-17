@@ -87,6 +87,14 @@ CloudTrail actif dans la région, bucket avec versioning `Enabled`, Object Lock
 Sortie 2 sans identifiants : aucune preuve n'est produite, ce qui est l'état
 actuel faute d'accès AWS dans la session.
 
+## Exploitation : point d'entrée de déploiement
+
+`scripts/serve_api.py` construit l'anneau KMS depuis l'environnement et
+l'injecte dans l'API (`--factory` pour uvicorn). Sans `POLYRISK_KMS_KEY_RING` en
+production, le démarrage est refusé ; le secret HS256 de développement n'est
+jamais un repli. Un jeton PS256 émis par KMS est accepté, un jeton HS256 est
+refusé (testé).
+
 ## Règle de contribution
 
 Chaque ligne `EN ATTENTE` doit être close par une preuve ajoutée au dossier, jamais
