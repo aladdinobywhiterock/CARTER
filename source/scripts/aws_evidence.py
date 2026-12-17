@@ -269,6 +269,8 @@ def _parse_keys(values: list[str] | None) -> dict[str, str]:
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--region", required=True)
+    parser.add_argument("--profile", default="",
+                        help="profil AWS autorisé (défaut : POLYRISK_EVIDENCE_PROFILE)")
     parser.add_argument("--kms-key", action="append", default=[],
                         help="KID=ARN/ID KMS, répétable")
     parser.add_argument("--bucket", required=True)
@@ -286,12 +288,21 @@ def main(argv: list[str] | None = None) -> int:
     except ImportError:
         print("ERREUR: boto3 est requis sur la machine d'audit", file=sys.stderr)
         return 2
-    if not (boto3.Session().get_credentials()):
-        print("ERREUR: aucun identifiant AWS actif (aucune preuve collectée)",
-              file=sys.stderr)
+    profile = args.profile or __import__("os").environ.get("POLYRISK_EVIDENCE_PROFILE", "")
+    try:
+        base_session = boto3.session.Session(profile_name=profile or None)
+        if not base_session.get_credentials():
+            print("ERREUR: aucun identifiant AWS actif (aucune preuve collectée)",
+                  file=sys.stderr)
+            return 2
+    except Exception as exc:  # noqa: BLE001 - profil inconnu / SSO non connecté
+        print(f"ERREUR: profil AWS inutilisable ({type(exc).__name__}), "
+              "aucune preuve collectée", file=sys.stderr)
         return 2
 
-    session = boto3.session.Session(region_name=args.region)
+    session = boto3.session.Session(
+        profile_name=profile or None, region_name=args.region
+    )
     report = build_report(
         region=args.region,
         keys=keys,
