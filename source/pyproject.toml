@@ -51,6 +51,7 @@ addopts = "-q -p no:cacheprovider"
 "share/polyrisk/schema/migrations" = [
   "schema/migrations/0062_crowd_access_and_assignment_integrity.sql",
   "schema/migrations/0063_crowd_column_privilege_minimisation.sql",
+  "schema/migrations/0064_api_tenant_identity_registry.sql",
 ]
 "share/polyrisk/docs" = [
   "POLYRISK_SPEC_v0.6.md",
