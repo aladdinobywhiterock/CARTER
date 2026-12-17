@@ -333,3 +333,4 @@ def test_worm_adapter_rejects_unknown_report_and_unregistered_identity(db):
             object_version_id="v1", content_hash="f" * 64, manifest=[],
             retain_until="2030-01-01T00:00:00+00:00",
         )
+    unregistered.close()

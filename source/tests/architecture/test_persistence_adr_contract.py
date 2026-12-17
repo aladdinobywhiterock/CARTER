@@ -197,3 +197,46 @@ def test_0066_is_packaged_and_adapter_writes_no_identity_guc():
     code = "\n".join(code_lines)
     assert "polyrisk.tenant_id" not in code and "polyrisk.subject_id" not in code
     assert "private.current_db_tenant" not in code
+
+
+# -- DB-05 (migration 0067) : stockage WORM et chaîne de preuve ------------------
+
+MIGRATION_0067 = (
+    ROOT / "schema" / "migrations" / "0067_worm_object_lock.sql"
+).read_text(encoding="utf-8")
+WORM_ADAPTER = ROOT / "adapters" / "worm_store.py"
+
+
+def test_0067_worm_entry_is_immutable_and_rls_scoped_to_session_user():
+    norm = _norm(MIGRATION_0067)
+    assert "create table if not exists private.worm_entry" in norm
+    assert "object_lock_mode = 'compliance'" in norm
+    assert "alter table private.worm_entry enable row level security" in norm
+    assert "create policy report_store_read on private.worm_entry" in norm
+    assert "create policy report_store_write on private.worm_entry" in norm
+    assert "subject_id = private.current_db_subject()" in norm
+    assert "tenant_id = private.current_db_tenant()" in norm
+    # Aucune policy WORM ne lit les GUC applicatifs.
+    for block in re.findall(r"create policy report_store_[^;]+;", norm):
+        assert "current_setting" not in block
+        assert "current_subject()" not in block and "current_tenant()" not in block
+    # Immuabilité : trigger de chaîne et trigger de garde UPDATE/DELETE.
+    assert "create trigger worm_entry_chain_guard" in norm
+    assert "create trigger worm_entry_immutable" in norm
+    assert "before update or delete on private.worm_entry" in norm
+    assert "update interdit" in norm and "échéance de rétention" in norm
+    assert "create or replace function private.verify_worm_chain(" in norm
+    assert "revoke all on private.worm_entry from public" in norm
+    assert not re.search(r"grant[^;]*(update|delete|truncate)[^;]*polyrisk_report_store", norm)
+
+
+def test_0067_is_packaged_and_worm_adapter_imports_no_cloud_sdk():
+    manifest = (ROOT / "pyproject.toml").read_text(encoding="utf-8")
+    assert "0067_worm_object_lock.sql" in manifest
+    imports = _imports(WORM_ADAPTER)
+    assert not (imports & {"boto3", "botocore", "requests", "httpx", "socket", "urllib"})
+    source = WORM_ADAPTER.read_text(encoding="utf-8")
+    assert "current_db_tenant" not in source and "set_config" not in source
+    # L'adaptateur n'écrit que des preuves, jamais dans les rapports ni les GUC.
+    write_targets = set(re.findall(r"INSERT INTO (private\.[a-z_]+)", source))
+    assert write_targets == {"private.worm_entry"}, write_targets
