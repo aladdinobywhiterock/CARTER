@@ -32,7 +32,6 @@ persistence = [
   "psycopg-pool>=3.2,<4",
 ]
 kms = [
-  "boto3>=1.35,<2",
   "cryptography>=43,<47",
 ]
 dev = [
