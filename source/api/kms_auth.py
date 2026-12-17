@@ -43,6 +43,7 @@ class KMSJWTKeyRing:
 
     keys maps stable JWT kid values to KMS key ARNs/IDs. active_kid is used for
     signing; all configured keys remain valid for verification until retired.
+    Retirer une clé du anneau révoque immédiatement ses jetons (aucun repli HS256).
     """
 
     def __init__(self, *, client, keys: Mapping[str, str], active_kid: str):
@@ -55,15 +56,22 @@ class KMSJWTKeyRing:
         self._active_kid = active_kid
         self._public_keys = {}
         for kid, key_id in self._keys.items():
-            metadata = client.describe_key(KeyId=key_id)["KeyMetadata"]
-            if metadata.get("KeyUsage") != "SIGN_VERIFY" or metadata.get("KeySpec") not in {
-                "RSA_2048", "RSA_3072", "RSA_4096"
-            }:
-                raise KMSAuthError(f"KMS key {kid} must be an RSA SIGN_VERIFY key")
-            der = client.get_public_key(KeyId=key_id)["PublicKey"]
-            public_key = serialization.load_der_public_key(der)
-            if not isinstance(public_key, rsa.RSAPublicKey):
-                raise KMSAuthError(f"KMS key {kid} did not return an RSA public key")
+            try:
+                metadata = client.describe_key(KeyId=key_id)["KeyMetadata"]
+                if metadata.get("KeyUsage") != "SIGN_VERIFY" or metadata.get("KeySpec") not in {
+                    "RSA_2048", "RSA_3072", "RSA_4096"
+                }:
+                    raise ValueError("key spec")
+                der = client.get_public_key(KeyId=key_id)["PublicKey"]
+                public_key = serialization.load_der_public_key(der)
+                if not isinstance(public_key, rsa.RSAPublicKey):
+                    raise ValueError("public key type")
+            except KMSAuthError:
+                raise
+            except Exception as exc:
+                # KMS indisponible / clé révoquée ou supprimée : échec fermé,
+                # sans exposer l'identifiant KMS ni de matériel de clé.
+                raise KMSAuthError("KMS key ring unavailable") from exc
             self._public_keys[kid] = public_key
 
     def issue_token(
@@ -86,10 +94,13 @@ class KMSJWTKeyRing:
             "jti": jti or secrets.token_hex(12),
         }
         signing = (_json_segment(header) + "." + _json_segment(payload))
-        result = self._client.sign(
-            KeyId=self._keys[kid], Message=signing.encode("ascii"),
-            MessageType="RAW", SigningAlgorithm="RSASSA_PSS_SHA_256",
-        )
+        try:
+            result = self._client.sign(
+                KeyId=self._keys[kid], Message=signing.encode("ascii"),
+                MessageType="RAW", SigningAlgorithm="RSASSA_PSS_SHA_256",
+            )
+        except Exception as exc:
+            raise KMSAuthError("KMS signing unavailable") from exc
         return signing + "." + _b64e(result["Signature"])
 
     def verify_token(self, token: str, *, now: int | None = None, leeway_s: int = 0):
