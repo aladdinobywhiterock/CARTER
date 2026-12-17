@@ -229,6 +229,8 @@ def cluster():
         c.psql("tpl", "SET ROLE polyrisk_owner;\n" + storage.read_text(encoding="utf-8"))
         identity = ROOT / "schema" / "migrations" / "0066_api_db_identity.sql"
         c.psql("tpl", "SET ROLE polyrisk_owner;\n" + identity.read_text(encoding="utf-8"))
+        worm = ROOT / "schema" / "migrations" / "0067_worm_object_lock.sql"
+        c.psql("tpl", "SET ROLE polyrisk_owner;\n" + worm.read_text(encoding="utf-8"))
         c.psql("tpl", "SET ROLE polyrisk_owner;\n" + (Path(__file__).parent / "seed.sql").read_text(encoding="utf-8"))
         yield c
     finally:
