@@ -38,6 +38,38 @@ def _json_segment(value: dict) -> str:
     return _b64e(json.dumps(value, separators=(",", ":"), sort_keys=True).encode())
 
 
+KEY_RING_ENV = "POLYRISK_KMS_KEY_RING"
+ACTIVE_KID_ENV = "POLYRISK_KMS_ACTIVE_KID"
+
+
+def keyring_from_env(client, environ: Mapping[str, str] | None = None):
+    """Construit l'anneau depuis la configuration de déploiement.
+
+    ``POLYRISK_KMS_KEY_RING`` est un objet JSON ``{"kid": "arn/ou id KMS"}`` et
+    ``POLYRISK_KMS_ACTIVE_KID`` désigne la clé de signature. Aucune clé n'est
+    inventée et aucun matériel de clé n'est lu : seules les références KMS sont
+    transmises. Une configuration absente ou illisible refuse le démarrage.
+    """
+    import os
+
+    env = os.environ if environ is None else environ
+    raw = env.get(KEY_RING_ENV)
+    active_kid = env.get(ACTIVE_KID_ENV)
+    if not raw:
+        raise KMSAuthError(f"{KEY_RING_ENV} absent")
+    try:
+        parsed = json.loads(raw)
+    except (TypeError, ValueError) as exc:
+        raise KMSAuthError(f"{KEY_RING_ENV} illisible") from exc
+    if not isinstance(parsed, dict) or not all(
+        isinstance(k, str) and isinstance(v, str) for k, v in parsed.items()
+    ):
+        raise KMSAuthError(f"{KEY_RING_ENV} doit être un objet JSON kid -> identifiant KMS")
+    if not isinstance(active_kid, str) or not active_kid:
+        raise KMSAuthError(f"{ACTIVE_KID_ENV} absent")
+    return KMSJWTKeyRing(client=client, keys=parsed, active_kid=active_kid)
+
+
 class KMSJWTKeyRing:
     """KMS signer and local PS256 verifier with explicit overlap for rotation.
 

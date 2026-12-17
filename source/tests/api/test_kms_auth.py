@@ -151,3 +151,29 @@ def test_kms_errors_never_expose_secret_material():
         ring.verify_token("forged." + token.split(".", 1)[1], now=1001)
     assert "key-a" not in str(excinfo.value)
     assert "PRIVATE" not in str(excinfo.value)
+
+
+def test_kms_keyring_is_built_from_deployment_configuration():
+    from api.kms_auth import keyring_from_env
+
+    kms = FakeKMS()
+    ring = keyring_from_env(
+        kms,
+        {
+            "POLYRISK_KMS_KEY_RING": '{"v1": "key-a"}',
+            "POLYRISK_KMS_ACTIVE_KID": "v1",
+        },
+    )
+    token = ring.issue_token("subject-1", "tenant-1", ["viewer"], now=1000)
+    assert ring.verify_token(token, now=1001).subject == "subject-1"
+    assert kms.keys  # la clé privée reste côté KMS ; seule la publique est chargée
+
+    for env in (
+        {},
+        {"POLYRISK_KMS_ACTIVE_KID": "v1"},
+        {"POLYRISK_KMS_KEY_RING": "not-json", "POLYRISK_KMS_ACTIVE_KID": "v1"},
+        {"POLYRISK_KMS_KEY_RING": '{"v1": "key-a"}'},
+        {"POLYRISK_KMS_KEY_RING": '{"v1": "key-a"}', "POLYRISK_KMS_ACTIVE_KID": "v2"},
+    ):
+        with pytest.raises(KMSAuthError):
+            keyring_from_env(kms, env)
