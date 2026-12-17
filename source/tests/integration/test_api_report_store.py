@@ -51,11 +51,11 @@ def _portfolio() -> dict:
     }
 
 
-def _dsn(cluster, database: str) -> str:
+def _dsn(cluster, database: str, user: str = "tester") -> str:
     if os.name == "nt":
-        return make_conninfo(host="127.0.0.1", port=str(cluster.port), user="tester",
+        return make_conninfo(host="127.0.0.1", port=str(cluster.port), user=user,
                              dbname=database, sslmode="disable")
-    return make_conninfo(host=cluster.dir, user="tester", dbname=database)
+    return make_conninfo(host=cluster.dir, user=user, dbname=database)
 
 
 def _seed_identity(db, *, tenant=TENANT_A, subject=USER_A, issuer="polyrisk-api"):
@@ -90,9 +90,30 @@ def _seed_environment(db):
     return env_hash
 
 
-def _grant_connector(db):
-    """Le compte de connexion `tester` endosse les deux rôles NOLOGIN."""
-    db.sql("GRANT polyrisk_identity_resolver, polyrisk_report_store TO tester;")
+def _grant_connector(db, role: str = "tester"):
+    """Le compte de connexion endosse les deux rôles NOLOGIN."""
+    db.sql(f"GRANT polyrisk_identity_resolver, polyrisk_report_store TO {role};")
+
+
+def _register_principal(db, role: str, tenant_id: str, subject_id: str):
+    """Lie le rôle de connexion (`session_user`) à une identité (migration 0066)."""
+    db.sql(
+        "INSERT INTO private.api_db_principal (role_name, tenant_id, subject_id) "
+        f"VALUES ('{role}','{tenant_id}','{subject_id}') "
+        "ON CONFLICT (role_name) DO UPDATE SET tenant_id = EXCLUDED.tenant_id, "
+        "subject_id = EXCLUDED.subject_id, revoked_at = NULL;"
+    )
+
+
+def _second_identity(db, *, tenant: str = TENANT_A, subject: str = USER_B,
+                     suffix: str = "b"):
+    """Crée un rôle de connexion distinct lié à une autre identité du registre."""
+    tenant_id, subject_id = _seed_identity(db, tenant=tenant, subject=subject)
+    role = f"api_{suffix}_{db.name}"
+    db.sql(f"CREATE ROLE {role} LOGIN;")
+    _grant_connector(db, role)
+    _register_principal(db, role, tenant_id, subject_id)
+    return role, tenant_id, subject_id
 
 
 def _store(db):
@@ -103,6 +124,7 @@ def _store(db):
 def _ready(db):
     tenant_id, subject_id = _seed_identity(db)
     _seed_environment(db)
+    _register_principal(db, "tester", tenant_id, subject_id)
     return _store(db), tenant_id, subject_id
 
 
@@ -232,20 +254,42 @@ def test_tampered_environment_row_is_refused(db, monkeypatch):
 
 def test_cross_tenant_and_cross_subject_access_returns_404(db):
     store, _, _ = _ready(db)
-    _seed_identity(db, tenant="tenant-b")
-    _seed_identity(db, subject=USER_B)
     client = TestClient(create_app(secret=SECRET, report_store=store))
     created = client.post(
         "/v1/risk-reports", json={"portfolio": _portfolio()}, headers=_headers()
     ).json()
 
-    for headers in (_headers(subject=USER_B), _headers(tenant="tenant-b")):
-        assert client.get(
+    # Un locataire B légitime (rôle de connexion lié à B) ne voit pas le
+    # rapport de A : 404, comme un autre sujet du même locataire.
+    role_tb, _, _ = _second_identity(db, tenant="tenant-b", subject=USER_A, suffix="tb")
+    role_ub, _, _ = _second_identity(db, subject=USER_B, suffix="ub")
+    other_tenant = TestClient(
+        create_app(secret=SECRET, report_store=PostgresReportStore(
+            _dsn(db.cluster, db.name, user=role_tb)))
+    )
+    other_subject = TestClient(
+        create_app(secret=SECRET, report_store=PostgresReportStore(
+            _dsn(db.cluster, db.name, user=role_ub)))
+    )
+    for peer, headers in (
+        (other_tenant, _headers(tenant="tenant-b")),
+        (other_subject, _headers(subject=USER_B)),
+    ):
+        assert peer.get(
             f"/v1/risk-reports/{created['report_id']}", headers=headers
         ).status_code == 404
-        assert client.get(
+        assert peer.get(
             f"/v1/audit/{created['score_id']}", headers=headers
         ).status_code == 404
+
+    # Présenter le JWT d'un autre locataire/sujet sur la connexion liée à A
+    # est refusé : le jeton ne désigne pas l'identité de `session_user`.
+    for headers in (_headers(subject=USER_B), _headers(tenant="tenant-b")):
+        response = client.get(
+            f"/v1/risk-reports/{created['report_id']}", headers=headers
+        )
+        assert response.status_code == 403
+        assert response.json()["error"]["code"] == "identity_not_registered"
 
 
 def test_unregistered_identity_is_refused(db):
@@ -316,10 +360,18 @@ def test_report_is_append_only_and_roles_cannot_bypass_rls(db):
     db.fails("UPDATE private.risk_report SET results='{}';", "immuable")
     db.fails("DELETE FROM private.risk_report;", "suppression refusée")
 
+    # Le compte lié à l'identité propriétaire voit son rapport via la RLS.
     dsn = _dsn(db.cluster, db.name)
     with psycopg.connect(dsn) as conn:
         conn.execute("SET LOCAL ROLE polyrisk_report_store")
-        # Sans contexte de session, la RLS ne montre rien.
+        assert conn.execute("SELECT count(*) FROM private.risk_report").fetchone()[0] == 1
+    # Un compte de connexion sans principal enregistré ne voit rien, même avec
+    # les rôles accordés : le contexte vient de `session_user`, pas d'un GUC.
+    probe_role = f"probe_{db.name}"
+    db.sql(f"CREATE ROLE {probe_role} LOGIN;")
+    _grant_connector(db, probe_role)
+    with psycopg.connect(_dsn(db.cluster, db.name, user=probe_role)) as conn:
+        conn.execute("SET LOCAL ROLE polyrisk_report_store")
         assert conn.execute("SELECT count(*) FROM private.risk_report").fetchone()[0] == 0
     assert db.one(
         "SELECT has_table_privilege('polyrisk_report_store','private.tenant','SELECT');"
@@ -348,3 +400,160 @@ def test_status_mapping_never_upgrades_stale_to_validated(db):
         "SELECT quality_status FROM private.risk_report WHERE id = "
         f"'{body['report_id']}';"
     ) == "unvalidated"
+
+
+# -- SEC-02 (migration 0066) : le contexte RLS vient de session_user -------------
+
+def _two_identities(db):
+    store_a, tenant_a, subject_a = _ready(db)
+    role_b, tenant_b, subject_b = _second_identity(db, suffix="adv")
+    store_b = PostgresReportStore(_dsn(db.cluster, db.name, user=role_b))
+    client_a = TestClient(create_app(secret=SECRET, report_store=store_a))
+    client_b = TestClient(create_app(secret=SECRET, report_store=store_b))
+    report_a = client_a.post(
+        "/v1/risk-reports", json={"portfolio": _portfolio()}, headers=_headers()
+    )
+    report_b = client_b.post(
+        "/v1/risk-reports", json={"portfolio": _portfolio()},
+        headers=_headers(subject=USER_B),
+    )
+    assert report_a.status_code == 201, report_a.text
+    assert report_b.status_code == 201, report_b.text
+    return (store_a, client_a, report_a.json(), tenant_a, subject_a,
+            store_b, client_b, report_b.json(), tenant_b, subject_b)
+
+
+def test_forged_gucs_do_not_change_report_store_context(db):
+    """Un service compromis peut poser les GUC, pas changer son identité."""
+    (_sa, _ca, report_a, _ta, subject_a, _sb, _cb, report_b,
+     tenant_b, subject_b) = _two_identities(db)
+    assert report_a["report_id"] != report_b["report_id"]
+    with psycopg.connect(_dsn(db.cluster, db.name)) as conn:
+        with conn.transaction():
+            conn.execute("SELECT set_config('polyrisk.tenant_id', %s, true)", (tenant_b,))
+            conn.execute("SELECT set_config('polyrisk.subject_id', %s, true)", (subject_b,))
+            conn.execute("SET LOCAL ROLE polyrisk_report_store")
+            # Le contexte forgé (celui de B) est ignoré : la policy lit session_user.
+            assert conn.execute(
+                "SELECT private.current_db_subject()::text"
+            ).fetchone()[0] == subject_a
+            rows = [str(row[0]) for row in conn.execute(
+                "SELECT id FROM private.risk_report"
+            ).fetchall()]
+            assert rows == [report_a["report_id"]]
+            assert conn.execute(
+                "SELECT count(*) FROM private.risk_report WHERE id = %s",
+                (report_b["report_id"],),
+            ).fetchone()[0] == 0
+    # Les policies de stockage ne référencent plus les GUC.
+    catalog = db.sql(
+        "SELECT coalesce(qual, '') || ' ' || coalesce(with_check, '') FROM pg_policies "
+        "WHERE schemaname='private' AND policyname LIKE 'report_store_%';"
+    )
+    assert "current_db_subject" in catalog and "current_db_tenant" in catalog
+    assert "current_subject()" not in catalog and "current_tenant()" not in catalog
+
+
+def test_pooled_connection_reuse_cannot_carry_a_forged_identity(db):
+    """Une connexion réutilisée avec des GUC hérités reste liée à son session_user."""
+    (store_a, client_a, report_a, _ta, subject_a, _sb, _cb, report_b,
+     tenant_b, subject_b) = _two_identities(db)
+    with store_a._pool.connection() as conn:
+        pid = conn.info.backend_pid
+        conn.execute("SELECT set_config('polyrisk.tenant_id', %s, false)", (tenant_b,))
+        conn.execute("SELECT set_config('polyrisk.subject_id', %s, false)", (subject_b,))
+        conn.commit()
+    # La requête suivante réutilise la même connexion physique du pool.
+    with store_a._pool.connection() as conn:
+        assert conn.info.backend_pid == pid
+        assert conn.execute(
+            "SELECT current_setting('polyrisk.subject_id', true) AS v"
+        ).fetchone()["v"] == subject_b
+        conn.rollback()
+    response = client_a.get(
+        f"/v1/risk-reports/{report_b['report_id']}", headers=_headers()
+    )
+    assert response.status_code == 404
+    response = client_a.get(
+        f"/v1/risk-reports/{report_a['report_id']}", headers=_headers()
+    )
+    assert response.status_code == 200
+    assert response.json()["report_id"] == report_a["report_id"]
+
+
+def test_revoked_principal_or_expired_retention_is_refused(db):
+    store, _tenant_id, subject_id = _ready(db)
+    client = TestClient(create_app(secret=SECRET, report_store=store))
+    created = client.post(
+        "/v1/risk-reports", json={"portfolio": _portfolio()}, headers=_headers()
+    )
+    assert created.status_code == 201
+    report_id = created.json()["report_id"]
+    assert client.get(f"/v1/risk-reports/{report_id}", headers=_headers()).status_code == 200
+
+    db.sql("UPDATE private.api_db_principal SET revoked_at = now() WHERE role_name = 'tester';")
+    for response in (
+        client.get(f"/v1/risk-reports/{report_id}", headers=_headers()),
+        client.post("/v1/risk-reports", json={"portfolio": _portfolio()}, headers=_headers()),
+    ):
+        assert response.status_code == 403
+        assert response.json()["error"]["code"] == "identity_not_registered"
+
+    db.sql("UPDATE private.api_db_principal SET revoked_at = NULL WHERE role_name = 'tester';")
+    db.sql(
+        "UPDATE private.subject SET retention_until = now() - interval '1 second' "
+        f"WHERE id = '{subject_id}';"
+    )
+    response = client.get(f"/v1/risk-reports/{report_id}", headers=_headers())
+    assert response.status_code == 403
+    assert response.json()["error"]["code"] == "identity_not_registered"
+
+
+def test_compromised_service_roles_cannot_read_registry_or_bind_identity(db):
+    _ready(db)
+    for role in ("polyrisk_report_store", "polyrisk_identity_resolver"):
+        for table in ("private.tenant", "private.tenant_subject", "private.subject",
+                      "private.api_db_principal"):
+            db.fails(f"SET ROLE {role}; SELECT 1 FROM {table};", "permission denied")
+    # Le résolveur ne peut plus appeler l'ancien résolveur non lié à session_user.
+    db.fails(
+        "SET ROLE polyrisk_identity_resolver; "
+        "SELECT * FROM private.resolve_api_identity('polyrisk-api','tenant-a','user-1');",
+        "permission denied",
+    )
+    assert db.one(
+        "SELECT has_function_privilege('polyrisk_identity_resolver', "
+        "'private.resolve_api_identity(text,text,text)', 'EXECUTE');"
+    ) == "f"
+    assert db.one(
+        "SELECT has_function_privilege('polyrisk_report_store', "
+        "'private.resolve_api_identity_for_session(text,text,text)', 'EXECUTE');"
+    ) == "f"
+    # Le nouveau résolveur n'accepte que le couple lié au rôle de connexion.
+    assert db.one(
+        "SET ROLE polyrisk_identity_resolver; SELECT count(*) FROM "
+        "private.resolve_api_identity_for_session('polyrisk-api','tenant-a','user-1');"
+    ) == "1"
+    assert db.one(
+        "SET ROLE polyrisk_identity_resolver; SELECT count(*) FROM "
+        "private.resolve_api_identity_for_session('polyrisk-api','tenant-b','user-2');"
+    ) == "0"
+
+
+def test_app_role_without_principal_is_refused_even_with_grants(db):
+    tenant_id, subject_id = _seed_identity(db)
+    _seed_environment(db)
+    _store(db)
+    probe = f"probe_{db.name}"
+    db.sql(f"CREATE ROLE {probe} LOGIN;")
+    _grant_connector(db, probe)
+    client = TestClient(
+        create_app(secret=SECRET, report_store=PostgresReportStore(
+            _dsn(db.cluster, db.name, user=probe)))
+    )
+    response = client.post(
+        "/v1/risk-reports", json={"portfolio": _portfolio()}, headers=_headers()
+    )
+    assert response.status_code == 403
+    assert response.json()["error"]["code"] == "identity_not_registered"
+    assert db.one("SELECT count(*) FROM private.risk_report;") == "0"

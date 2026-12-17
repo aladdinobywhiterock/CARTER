@@ -35,6 +35,8 @@ Le contrôle `forecaster_is_current_subject()` exige désormais : forecaster rel
 
 Le contexte `polyrisk.subject_id` est un GUC de session défini par le service. Un rôle SQL qui peut l'écrire peut changer sa valeur. Les policies protègent contre les oublis de filtre et les erreurs applicatives ; elles ne protègent pas contre la compromission complète d'un service partagé capable de choisir l'identité. Avant une bêta multi-tenant à menace élevée, mettre en place une identité DB/proxy cryptographiquement vérifiable ou isoler les connexions/tenants.
 
+**Persistance API (SEC-02, migration 0066)** : les policies `report_store_*` ne lisent plus ce GUC. Le contexte vient de `session_user` (rôle de connexion authentifié par PostgreSQL), lié à un couple (tenant, sujet) dans `private.api_db_principal` ; un compte non enregistré ou révoqué obtient `403 identity_not_registered`. Un GUC `polyrisk.tenant_id`/`polyrisk.subject_id` forgé est ignoré pour ce rôle. Un rôle de connexion = une identité ; la preuve d'authentification RDS IAM réelle reste à faire au déploiement.
+
 ## Tests d'intégration à exécuter sur PostgreSQL 16
 
 - `tests/integration/test_roles.py`
@@ -55,6 +57,4 @@ Une collecte de tests ou une série de skips ne prouve pas la sécurité SQL.
 passent (0 échec, 0 ignoré) sur Windows et sur Ubuntu 24.04, suite complète 278 passed. La
 matrice ci-dessus est donc vérifiée par assertion, et non par lecture de code.
 
-Ce qui reste hors de cette preuve : le GUC `polyrisk.subject_id` reste modifiable par un
-service capable d'exécuter du SQL (DB/SEC-02) ; aucun pooler de connexions n'a été testé ;
-la destruction cryptographique réelle dépend de KMS/HSM (DB-06).
+Ce qui reste hors de cette preuve : pour la persistance API, GUC ignoré (0066) et pooling exercé dans `test_pooled_connection_reuse_cannot_carry_a_forged_identity` ; pour les policies Crowd (prévisions), le GUC `polyrisk.subject_id` reste modifiable par un service capable d'exécuter du SQL ; aucun pooler externe (PgBouncer/RDS Proxy) n'a été testé ; la destruction cryptographique réelle dépend de KMS/HSM (DB-06).
