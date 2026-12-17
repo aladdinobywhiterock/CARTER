@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import ast
+from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -239,6 +240,24 @@ def test_asymmetric_correlation_is_refused(client: TestClient) -> None:
     )
     response = client.post("/v1/risk-reports", json={"portfolio": body}, headers=_headers())
     assert response.status_code == 422
+
+
+def test_quota_is_atomic_under_concurrent_requests() -> None:
+    quota = type(create_app(secret=SECRET).state.quota)(limit=7, window_s=60.0)
+    principal = Principal(subject="user-1", tenant="tenant-a", roles=frozenset({"viewer", "analyst"}), token_id="concurrency-test")
+
+    def attempt() -> bool:
+        try:
+            quota.consume(principal, "risk-reports")
+            return True
+        except Exception as exc:
+            if getattr(exc, "status_code", None) == 429:
+                return False
+            raise
+
+    with ThreadPoolExecutor(max_workers=16) as pool:
+        accepted = list(pool.map(lambda _: attempt(), range(100)))
+    assert sum(accepted) == 7
 
 
 def test_quota_is_enforced_per_tenant_subject() -> None:
