@@ -1,0 +1,60 @@
+# Politique d'egress POLYRISK — deny-by-default.
+#
+# Aucune règle par défaut. Chaque entrée autorise un tuple explicite
+# (hôte, méthode HTTP, chemin) et, pour le RPC, une méthode JSON-RPC précise.
+# eth_sendRawTransaction et toute méthode d'écriture sont structurellement
+# absentes : le transport refuse par défaut ce qui n'est pas listé ici.
+#
+# FORMAT : sous-ensemble YAML volontairement restreint, analysé par
+# `ingestion/egress.py`. Une règle = une entrée `- host:` suivie de clés
+# simples ou de listes `- valeur`. Aucun scalaire multi-ligne, aucun ancrage,
+# aucune interpolation : ce que l'on ne sait pas vérifier n'est pas accepté.
+#
+# Ce fichier est une DÉCLARATION DE POLITIQUE, pas une preuve d'accès réel.
+# Aucune de ces sources n'est activée tant que G0 n'est pas levé (spec §11).
+version: 1
+
+deny_hosts:
+  - "*.kalshi.com"
+
+rules:
+  - host: gamma-api.polymarket.com
+    methods: [GET]
+    paths:
+      - /markets
+      - /markets/*
+      - /events
+      - /events/*
+    note: "G0 requis avant activation, lecture seule, aucun ordre"
+
+  - host: clob.polymarket.com
+    methods: [GET]
+    paths:
+      - /book
+      - /books
+      - /price
+      - /prices
+      - /midpoint
+      - /spread
+      - /tick-size
+      - /time
+    note: "G0 requis avant activation, aucune route order/auth/trade"
+
+  - host: data-api.polymarket.com
+    methods: [GET]
+    paths:
+      - /positions
+      - /activity
+      - /value
+    note: "Donnees personnelles vers private.*, adresse en query string, journaux filtres"
+
+  - host: polygon-rpc.com
+    methods: [POST]
+    paths:
+      - /
+    jsonrpc_methods:
+      - eth_call
+      - eth_getLogs
+      - eth_getBlockByNumber
+      - eth_chainId
+    note: "POST legitime pour eth_call, eth_sendRawTransaction refuse par defaut"

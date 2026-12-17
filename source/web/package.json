@@ -1,0 +1,30 @@
+{
+  "name": "polyrisk-web",
+  "version": "0.6.5",
+  "private": true,
+  "description": "Frontend POLYRISK v1 — lecture seule, aucun ordre",
+  "type": "module",
+  "scripts": {
+    "dev": "next dev",
+    "build": "next build",
+    "start": "next start",
+    "lint": "tsc --noEmit",
+    "test": "node --test --experimental-strip-types tests/*.test.ts",
+    "test:bundle": "node scripts/check-bundle-secrets.mjs"
+  },
+  "dependencies": {
+    "next": "16.5.2",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
+    "server-only": "0.0.1"
+  },
+  "devDependencies": {
+    "@types/node": "24.10.4",
+    "@types/react": "19.2.14",
+    "@types/react-dom": "19.2.4",
+    "typescript": "5.9.3"
+  },
+  "engines": {
+    "node": ">=20"
+  }
+}

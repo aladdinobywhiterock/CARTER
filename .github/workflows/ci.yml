@@ -65,14 +65,30 @@ jobs:
           cache: pip
           cache-dependency-path: source/pyproject.toml
 
+      - name: Set up pnpm
+        uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+        with:
+          version: 11.28.10
+
+      - name: Set up Node
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: "22"
+          cache: pnpm
+          cache-dependency-path: source/web/pnpm-lock.yaml
+
+      - name: Install frontend dependencies strictly from the lockfile
+        working-directory: source/web
+        run: pnpm install --frozen-lockfile
+
       - name: Install package and complete test dependencies
         run: |
           python -m pip install --upgrade pip
-          python -m pip install -e '.[test]'
+          python -m pip install -e '.[test,api,ingestion,persistence]'
           python -m pip install build
           python -m pip check
 
-      - name: Compile and run all checks (PostgreSQL is mandatory)
+      - name: Compile and run all checks (PostgreSQL and frontend are mandatory)
         env:
           POLYRISK_JUNIT_DIR: reports
         run: ./scripts/validate.sh

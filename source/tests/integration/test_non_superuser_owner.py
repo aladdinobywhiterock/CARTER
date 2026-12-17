@@ -6,7 +6,7 @@ from pathlib import Path
 
 import pytest
 
-from conftest import IS_WINDOWS, ROLES, SCHEMA, Cluster, _exe
+from conftest import IS_WINDOWS, ROOT as _ROOT, ROLES, SCHEMA, Cluster, _exe
 
 
 def test_schema_roles_and_definer_triggers_work_without_superuser():
@@ -36,6 +36,9 @@ def test_schema_roles_and_definer_triggers_work_without_superuser():
         seed = (Path(__file__).parent / "seed.sql").read_text(encoding="utf-8")
         cl.psql("np", "GRANT CREATE ON DATABASE np TO polyrisk_owner; SET ROLE polyrisk_owner;\n" + SCHEMA.read_text(encoding="utf-8"))
         cl.psql("np", "SET ROLE polyrisk_owner;\n" + ROLES.read_text(encoding="utf-8"))
+        migrations = _ROOT / "schema" / "migrations"
+        for name in ("0064_api_tenant_identity_registry.sql", "0065_api_report_store.sql"):
+            cl.psql("np", "SET ROLE polyrisk_owner;\n" + (migrations / name).read_text(encoding="utf-8"))
         cl.psql("np", "SET ROLE polyrisk_owner;\n" + seed)
         # ingest ferme une version : la garde SECURITY DEFINER lit private.report_input avec les droits du propriétaire
         cl.psql("np", "SET ROLE polyrisk_ingest; UPDATE market.market_terms_version SET valid_to='2026-07-01' WHERE market_id=1;")

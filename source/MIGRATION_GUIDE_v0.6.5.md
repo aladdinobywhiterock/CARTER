@@ -62,3 +62,49 @@ La migration est transactionnelle : en cas d'erreur pendant son exécution, Post
 ## 7. Limite d'identité RLS
 
 Les policies s'appuient sur `polyrisk.subject_id`, un GUC de session. Ce mécanisme évite les oublis de filtre dans les requêtes applicatives mais ne résiste pas à la compromission complète d'un service partagé capable de définir ce GUC. La mise en service multi-tenant exige une identité DB/proxy cryptographiquement vérifiable ou une isolation des connexions/tenants.
+
+## 8. Persistance des rapports API (migrations 0064 et 0065, ADR-0001)
+
+ADR-0001 fixe le contrat. L'API n'écrit pas dans PostgreSQL en convertissant les chaînes JWT en UUID : elle résout le contexte par le registre `private.tenant` / `private.tenant_subject` (migration 0064), puis écrit rapport, provenance et références d'entrée dans les tables existantes (`private.risk_report`, `private.risk_report_provenance`, `private.report_input`).
+
+### Migration 0065
+
+Appliquée après 0064 :
+
+```bash
+psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f schema/migrations/0064_api_tenant_identity_registry.sql
+psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f schema/migrations/0065_api_report_store.sql
+```
+
+Elle est additive et rejouable. Contenu :
+
+- `private.risk_report.tenant_id` (FK `private.tenant`) et `tenant_id` inclus dans l'index de déduplication : un même sujet lié à deux locataires ne peut pas lire le rapport de l'autre ;
+- `private.risk_report.score_id` conservé explicitement (alias API, unique par tenant/sujet) ;
+- fonction `private.resolve_api_identity(issuer, tenant_externe, sujet_externe)` `SECURITY DEFINER`, `search_path` figé, qui refuse tenant/liaison révoqués, sujet effacé, clé détruite ou rétention échue ;
+- rôle `polyrisk_identity_resolver` : seul à appeler le résolveur, aucun accès aux tables de rapports ;
+- rôle `polyrisk_report_store` : INSERT/SELECT sur les trois tables de rapports, SELECT sur `market.compute_env`, aucune lecture du registre ni du sujet, aucun UPDATE/DELETE ;
+- RLS par sujet **et** locataire sur `risk_report`, `risk_report_provenance`, `report_input` (GUC `polyrisk.tenant_id`) ; les policies `engine_write` préservent l'accès de `polyrisk_engine` aux rapports sans sujet (`subject_id IS NULL`, rapports hypothétiques).
+
+### Activation côté API
+
+La persistance est opt-in en développement, obligatoire en production :
+
+```bash
+export POLYRISK_REPORT_STORE_DSN='host=... dbname=... user=... password=...'
+export POLYRISK_ENV=production        # sans DSN : refus de démarrage
+```
+
+Le compte de connexion doit être membre de `polyrisk_identity_resolver` et `polyrisk_report_store`. L'adaptateur (`adapters/report_store.py`) ouvre le pool, endosse chaque rôle `LOCAL` à la transaction, résout l'identité, vérifie l'empreinte d'environnement, puis écrit les trois tables dans une seule transaction. `ON CONFLICT DO NOTHING` + relecture assure la déduplication entre workers.
+
+### Identité et environnement
+
+- Le registre doit être peuplé par une source d'identité de confiance (hors périmètre de cette migration) : `private.tenant(issuer, external_tenant)` et `private.tenant_subject(tenant_id, subject_id, issuer_subject)` rattachés à un `private.subject` existant.
+- L'empreinte de calcul (`POLYRISK_CODE_COMMIT`, versions Python/NumPy/SciPy, digest conteneur, hash lockfile, BLAS, RNG) est comparée à `market.compute_env` ; une empreinte absente ou différente renvoie `503 environment_unregistered`. Aucun `env_id` n'est inventé.
+- Le `report_id` API est l'UUID PostgreSQL ; le `score_id` reste l'alias dérivé du hash.
+
+### Limites qui restent ouvertes
+
+- L'identité reste portée par un GUC de session posé par le même rôle applicatif après résolution : la RLS protège des oublis de filtre, pas d'un service compromis (SEC-02). Un proxy d'identité à preuve cryptographique reste requis avant une exploitation multi-tenant à forte assurance.
+- La provenance est limitée aux `source_snapshot_id` fournis par le contrat API (`kind = market_snapshot`) ; les références `rules_version`, `market_terms_version`, etc. ne sont pas transmises par l'API actuelle.
+- La redirection du regroupement multi-tenant du registre, la politique de rétention des rapports API et l'effacement par sujet restent à traiter avec la privacy (le rattachement à `private.subject` rend le rapport supprimable en cascade après effacement du sujet).
+- KMS/HSM (DB-06), stockage WORM (DB-05), G0/G1/G2 : inchangés, production NO-GO.

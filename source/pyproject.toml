@@ -19,6 +19,18 @@ test = [
   "pytest>=8.0,<10",
   "hypothesis>=6.100,<7",
 ]
+api = [
+  "fastapi>=0.110,<1",
+  "pydantic>=2.6,<3",
+  "uvicorn>=0.29,<1",
+]
+ingestion = [
+  "httpx>=0.27,<1",
+]
+persistence = [
+  "psycopg[binary]>=3.1,<4",
+  "psycopg-pool>=3.2,<4",
+]
 dev = [
   "ruff>=0.6,<1",
   "mypy>=1.11,<2",
@@ -27,7 +39,7 @@ dev = [
 
 [tool.setuptools.packages.find]
 where = ["."]
-include = ["polyrisk*"]
+include = ["polyrisk*", "api*", "ingestion*", "adapters*"]
 
 [tool.pytest.ini_options]
 pythonpath = ["."]
@@ -43,6 +55,8 @@ addopts = "-q -p no:cacheprovider"
 "share/polyrisk/schema/migrations" = [
   "schema/migrations/0062_crowd_access_and_assignment_integrity.sql",
   "schema/migrations/0063_crowd_column_privilege_minimisation.sql",
+  "schema/migrations/0064_api_tenant_identity_registry.sql",
+  "schema/migrations/0065_api_report_store.sql",
 ]
 "share/polyrisk/docs" = [
   "POLYRISK_SPEC_v0.6.md",
