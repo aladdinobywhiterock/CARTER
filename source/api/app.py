@@ -372,8 +372,9 @@ def _principal(
     request: Request,
     credentials: Annotated[HTTPAuthorizationCredentials | None, Depends(_SECURITY)],
 ) -> Principal:
+    keyring = getattr(request.app.state, "kms_keyring", None)
     secret = getattr(request.app.state, "secret", None)
-    if not secret:
+    if keyring is None and not secret:
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
             detail=_body("server_misconfigured", "secret API non configuré (KMS/secret manager requis)"),
@@ -385,6 +386,8 @@ def _principal(
             headers={"WWW-Authenticate": "Bearer"},
         )
     try:
+        if keyring is not None:
+            return keyring.verify_token(credentials.credentials)
         return verify_token(secret, credentials.credentials)
     except AuthError as exc:
         raise HTTPException(
@@ -421,7 +424,7 @@ def _default_store():
     return ReportStore()
 
 
-def create_app(*, secret: str | None = None, report_store: Any = None) -> FastAPI:
+def create_app(*, secret: str | None = None, report_store: Any = None, kms_keyring: Any = None) -> FastAPI:
     @asynccontextmanager
     async def lifespan(app: FastAPI):
         yield
@@ -442,6 +445,23 @@ def create_app(*, secret: str | None = None, report_store: Any = None) -> FastAP
     # production). Aucune valeur par défaut n'est inventée : sans secret, toutes
     # les routes authentifiées échouent en 500 `server_misconfigured`.
     app.state.secret = secret or os.environ.get("POLYRISK_SECRET") or None
+    app.state.kms_keyring = kms_keyring
+    key_ring_json = os.environ.get("POLYRISK_KMS_KEY_RING")
+    active_kid = os.environ.get("POLYRISK_KMS_ACTIVE_KID")
+    if app.state.kms_keyring is None and key_ring_json and active_kid:
+        try:
+            import boto3
+            from api.kms_auth import KMSJWTKeyRing
+            key_map = json.loads(key_ring_json)
+            if not isinstance(key_map, dict):
+                raise ValueError("POLYRISK_KMS_KEY_RING doit être un objet JSON")
+            app.state.kms_keyring = KMSJWTKeyRing(
+                client=boto3.client("kms"), keys=key_map, active_kid=active_kid
+            )
+        except Exception as exc:
+            raise RuntimeError("initialisation du trousseau AWS KMS impossible") from exc
+    if os.environ.get("POLYRISK_ENV") == "production" and app.state.kms_keyring is None:
+        raise RuntimeError("POLYRISK_KMS_KEY_RING et POLYRISK_KMS_ACTIVE_KID sont obligatoires en production")
     app.state.reports = report_store if report_store is not None else _default_store()
     app.state.quota = Quota()
     app.state.environment_id = os.environ.get("POLYRISK_ENVIRONMENT_ID", "local-dev")
