@@ -95,6 +95,13 @@ production, le démarrage est refusé ; le secret HS256 de développement n'est
 jamais un repli. Un jeton PS256 émis par KMS est accepté, un jeton HS256 est
 refusé (testé).
 
+## Dossier de signatures juridiques et DPO
+
+Les documents à signer (décision GO, avis juridique, DPA, DPIA/AIPD, validation
+DPO, décisions G0/G1/G2) sont dans `LEGAL_SIGNATURE_DOSSIER_v0.6.6.md`. Aucune
+ligne de ce dossier n'est validée : toutes restent `EN ATTENTE` jusqu'à réception
+d'un document portant version, date, responsable et signature.
+
 ## Règle de contribution
 
 Chaque ligne `EN ATTENTE` doit être close par une preuve ajoutée au dossier, jamais
