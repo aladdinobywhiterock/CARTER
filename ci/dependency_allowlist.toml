@@ -19,6 +19,7 @@ scipy = "statistiques et optimisation ; aucune capacité réseau"
 # --- API v1 ----------------------------------------------------------------
 [api]
 fastapi = "service HTTP en lecture seule"
+cryptography = "vérification locale PS256 des JWT KMS ; aucune capacité réseau"
 pydantic = "validation stricte des entrées/sorties"
 uvicorn = "serveur ASGI ; utilisé uniquement pour servir l'API"
 
