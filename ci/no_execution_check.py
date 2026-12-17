@@ -53,7 +53,7 @@ FORBIDDEN_JS_MARKERS = (
 
 
 def scan_tree(*, root: Path) -> list[str]:
-    packages = [root / name for name in ("polyrisk", "api", "ingestion")
+    packages = [root / name for name in ("polyrisk", "api", "ingestion", "adapters")
                 if (root / name).is_dir()]
     if not packages:
         raise SystemExit(f"aucun paquet applicatif sous {root}")

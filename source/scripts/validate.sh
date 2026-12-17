@@ -9,11 +9,11 @@ cd "$ROOT"
 python - <<'PYDEPS'
 import importlib.util
 import sys
-missing = [name for name in ("pytest", "hypothesis", "fastapi", "pydantic", "httpx")
+missing = [name for name in ("pytest", "hypothesis", "fastapi", "pydantic", "httpx", "psycopg", "psycopg_pool")
            if importlib.util.find_spec(name) is None]
 if missing:
     print("ERREUR: dépendances de test absentes: " + ", ".join(missing), file=sys.stderr)
-    print("Installez le projet avec: python -m pip install -e '.[test,api,ingestion]'", file=sys.stderr)
+    print("Installez le projet avec: python -m pip install -e '.[test,api,ingestion,persistence]'", file=sys.stderr)
     sys.exit(2)
 PYDEPS
 
@@ -39,7 +39,7 @@ junit() { # junit <nom> -> tableau JUNIT_ARGS, sans éclatement de mots
 }
 
 printf '\n== 1/10 Compilation Python ==\n'
-python -m compileall -q polyrisk api ingestion tests
+python -m compileall -q polyrisk api ingestion adapters tests
 
 printf '\n== 2/10 Architecture, smoke et contrats ==\n'
 junit 02-architecture-smoke-contrats

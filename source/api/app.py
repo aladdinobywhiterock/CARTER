@@ -1,9 +1,12 @@
 """API POLYRISK v1 — lecture seule.
 
 Toutes les routes délèguent le calcul au noyau pur ``polyrisk.formulas``. Aucune
-route d'ordre, de signature, de dépôt/retrait ou d'écriture on-chain n'existe, et
-aucune écriture n'est faite en base : le magasin de rapports est en mémoire et
-clos par locataire.
+route d'ordre, de signature, de dépôt/retrait ou d'écriture on-chain n'existe.
+Le magasin de rapports est en mémoire par défaut. Un magasin persistant peut
+être fourni par injection (``report_store=``) ou configuré par
+``POLYRISK_REPORT_STORE_DSN`` ; l'API n'importe pas de pilote SQL, la
+persistance vit dans ``adapters.report_store``. Le stockage est limité aux
+rapports, à leur provenance et à leurs références d'entrée — jamais aux ordres.
 
 Les sources de marché (règles, ambiguïté, carnet) sont branchées par *injection*
 (``app.state.market_rules_provider``, ``app.state.market_ambiguity_provider``,
@@ -19,6 +22,7 @@ import platform
 import secrets
 import time
 import threading
+from contextlib import asynccontextmanager
 from dataclasses import dataclass
 from typing import Annotated, Any, Callable
 
@@ -352,8 +356,10 @@ def _report_for(request: Request, principal: Principal, portfolio) -> ReportResp
         tolerance_regime="documented_numeric_tolerance",
         review_status="unreviewed",
     )
-    request.app.state.reports.put(principal, report, audit)
-    return report
+    stored = request.app.state.reports.put(principal, report, audit)
+    # Un magasin persistant attribue l'identité définitive (UUID PostgreSQL) et
+    # un environnement résolu : la réponse reflète ce qui est réellement publié.
+    return getattr(stored, "report", report)
 
 
 # ---------------------------------------------------------------------------
@@ -391,7 +397,38 @@ def _principal(
 Auth = Annotated[Principal, Depends(_principal)]
 
 
-def create_app(*, secret: str | None = None) -> FastAPI:
+def _default_store():
+    """Magasin en mémoire, ou persistant si ``POLYRISK_REPORT_STORE_DSN`` est défini."""
+    dsn = os.environ.get("POLYRISK_REPORT_STORE_DSN")
+    production = os.environ.get("POLYRISK_ENV") == "production"
+    if dsn:
+        from adapters.report_store import store_from_env  # import différé
+
+        store = store_from_env()
+        if store is None:  # DSN présent mais inexploitable : jamais de repli silencieux
+            raise RuntimeError(
+                "POLYRISK_REPORT_STORE_DSN est défini mais le magasin PostgreSQL "
+                "n'a pas pu être construit"
+            )
+        return store
+    if production:
+        # ADR-0001 §6.10 : en production, l'absence de configuration PostgreSQL
+        # est un refus de démarrage, jamais un repli mémoire silencieux.
+        raise RuntimeError(
+            "POLYRISK_REPORT_STORE_DSN est obligatoire en production "
+            "(aucun repli sur le magasin en mémoire)"
+        )
+    return ReportStore()
+
+
+def create_app(*, secret: str | None = None, report_store: Any = None) -> FastAPI:
+    @asynccontextmanager
+    async def lifespan(app: FastAPI):
+        yield
+        close = getattr(app.state.reports, "close", None)
+        if callable(close):
+            close()
+
     app = FastAPI(
         title="POLYRISK API v1 (lecture seule)",
         version=FORMULA_VERSION,
@@ -399,12 +436,13 @@ def create_app(*, secret: str | None = None) -> FastAPI:
             "Calcul de risque déterministe délégué à polyrisk.formulas. "
             "Aucune route d'ordre, de signature ou d'écriture on-chain."
         ),
+        lifespan=lifespan,
     )
     # Sans argument explicite, le secret vient de l'environnement (KMS en
     # production). Aucune valeur par défaut n'est inventée : sans secret, toutes
     # les routes authentifiées échouent en 500 `server_misconfigured`.
     app.state.secret = secret or os.environ.get("POLYRISK_SECRET") or None
-    app.state.reports = ReportStore()
+    app.state.reports = report_store if report_store is not None else _default_store()
     app.state.quota = Quota()
     app.state.environment_id = os.environ.get("POLYRISK_ENVIRONMENT_ID", "local-dev")
     app.state.code_commit = os.environ.get("POLYRISK_CODE_COMMIT", "")
