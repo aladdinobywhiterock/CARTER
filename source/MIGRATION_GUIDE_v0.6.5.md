@@ -132,3 +132,11 @@ Le compte de connexion doit être membre de `polyrisk_identity_resolver` et `pol
 - KMS (DB-06) : le code PS256 et l'anneau de `kid` sont livrés et testés ; le provisionnement AWS KMS (clé asymétrique, politique IAM, CloudTrail, rotation opérationnelle) reste à démontrer.
 - WORM (DB-05) : migration, adaptateur et preuve en base livrés ; la configuration réelle du bucket S3 (Object Lock COMPLIANCE, versioning, rétention) et le dépôt effectif par la couche de déploiement restent à démontrer.
 - G0/G1/G2 : critères et états dans `QUALIFICATION_GATES_v0.6.6.md` ; décisions non signées, production NO-GO.
+
+### Preuves AWS à collecter après déploiement
+
+`scripts/aws_evidence.py` produit le rapport json des preuves attendues (KMS
+`SIGN_VERIFY`, clé publique, CloudTrail, versioning/Object Lock COMPLIANCE,
+sonde de suppression, `rds_iam`, principal enregistré) ; il refuse de produire
+un rapport sans identifiants AWS. Le rapport est ensuite joint à
+`QUALIFICATION_GATES_v0.6.6.md` pour clore les lignes `EN ATTENTE`.

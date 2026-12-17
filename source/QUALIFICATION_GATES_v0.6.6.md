@@ -65,6 +65,36 @@ Décision courante : **NO-GO production**. G0, G1 et G2 ne sont pas validées.
 | 7 | DB-05 : preuve S3 Object Lock réelle | dossier AWS | EN ATTENTE |
 | 8 | G0/G1/G2 : décisions signées | dossier juridique | EN ATTENTE |
 
+## Collecte des preuves AWS (outil fourni)
+
+`scripts/aws_evidence.py` interroge KMS, S3, CloudTrail, STS et, si `--rds-dsn`
+est fourni, l'identité PostgreSQL (`session_user`, appartenance `rds_iam`,
+présence dans `private.api_db_principal`). Il n'écrit qu'un rapport JSON sans
+matériel de clé et n'accepte aucune preuve s'il n'y a pas d'identifiants AWS.
+
+```bash
+python scripts/aws_evidence.py --region eu-west-1 \
+  --kms-key v1=arn:aws:kms:eu-west-1:<compte>:key/<id> \
+  --bucket polyrisk-worm-audit \
+  --rds-dsn 'host=<rds> dbname=<db> user=<role>' \
+  --probe-delete --output aws_evidence.json
+```
+
+Contrôles bloquants : clé KMS activée `SIGN_VERIFY` RSA, clé publique lisible,
+CloudTrail actif dans la région, bucket avec versioning `Enabled`, Object Lock
+`Enabled`, rétention par défaut `COMPLIANCE`, sonde de suppression refusée,
+`rds_iam` présent et membre, rôle enregistré dans `private.api_db_principal`.
+Sortie 2 sans identifiants : aucune preuve n'est produite, ce qui est l'état
+actuel faute d'accès AWS dans la session.
+
+## Exploitation : point d'entrée de déploiement
+
+`scripts/serve_api.py` construit l'anneau KMS depuis l'environnement et
+l'injecte dans l'API (`--factory` pour uvicorn). Sans `POLYRISK_KMS_KEY_RING` en
+production, le démarrage est refusé ; le secret HS256 de développement n'est
+jamais un repli. Un jeton PS256 émis par KMS est accepté, un jeton HS256 est
+refusé (testé).
+
 ## Règle de contribution
 
 Chaque ligne `EN ATTENTE` doit être close par une preuve ajoutée au dossier, jamais
