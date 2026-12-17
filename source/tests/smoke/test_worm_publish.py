@@ -150,9 +150,12 @@ def test_retain_until_requires_a_timezone():
 
 
 def test_script_fails_closed_without_aws_credentials():
+    """Sans SDK ou sans identifiants, le script refuse de publier (exit 2)."""
+    import importlib.util as _ilu
     import subprocess
     import sys
 
+    have_boto3 = _ilu.find_spec("boto3") is not None
     proc = subprocess.run(
         [sys.executable, str(MODULE_PATH), "--bucket", "b", "--object-key", "k",
          "--content-file", str(MODULE_PATH), "--report-id",
@@ -162,4 +165,9 @@ def test_script_fails_closed_without_aws_credentials():
         capture_output=True, text=True, timeout=60,
     )
     assert proc.returncode == 2
-    assert "identifiant AWS" in (proc.stderr + proc.stdout)
+    message = proc.stderr + proc.stdout
+    if have_boto3:
+        assert "identifiant AWS" in message, message
+    else:
+        assert "boto3 est requis" in message, message
+    assert "object_version_id" not in proc.stdout
