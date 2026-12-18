@@ -65,6 +65,21 @@ Décision courante : **NO-GO production**. G0, G1 et G2 ne sont pas validées.
 | 7 | DB-05 : preuve S3 Object Lock réelle | dossier AWS | EN ATTENTE |
 | 8 | G0/G1/G2 : décisions signées | dossier juridique | EN ATTENTE |
 
+## Validation locale par émulation (non probante pour AWS)
+
+`LOCAL_EMULATION_EVIDENCE_v0.6.6.md` consigne une validation locale exécutée
+avec Floci (émulateur AWS gratuit) et PostgreSQL 16 local : anneau KMS PS256
+(émission, rotation par `kid`, révocation), S3 Object Lock COMPLIANCE
+(versioning, dépôt verrouillé, refus de suppression, limite de l'émulation sur
+la reconfiguration de rétention par défaut), CloudTrail local, collecteur
+`scripts/aws_evidence.py` (13/13 contrôles sur l'émulateur) et chaîne WORM de
+bout en bout (S3 verrouillé + `private.worm_entry`).
+
+Cette validation **ne lève aucune ligne `EN ATTENTE`** : elle prouve le
+comportement logiciel face à une API AWS-compatible, pas l'état d'un compte
+AWS réel. Les preuves AWS (KMS, RDS IAM, S3 Object Lock, CloudTrail) restent à
+produire selon la procédure `AWS_ACCESS_REQUEST_v0.6.6.md`.
+
 ## Collecte des preuves AWS (outil fourni)
 
 `scripts/aws_evidence.py` interroge KMS, S3, CloudTrail, STS et, si `--rds-dsn`
