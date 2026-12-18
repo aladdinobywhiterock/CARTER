@@ -1,0 +1,91 @@
+{
+  "checks": [
+    {
+      "detail": "Account=111122223333",
+      "id": "sts.caller_identity",
+      "ok": true
+    },
+    {
+      "detail": "KeyState=Enabled",
+      "id": "kms.v1.enabled",
+      "ok": true
+    },
+    {
+      "detail": "KeyUsage=SIGN_VERIFY KeySpec=RSA_2048",
+      "id": "kms.v1.sign_verify",
+      "ok": true
+    },
+    {
+      "detail": "Origin=AWS_KMS",
+      "id": "kms.v1.origin",
+      "ok": true
+    },
+    {
+      "detail": "clé publique KMS récupérée",
+      "id": "kms.v1.public_key",
+      "ok": true
+    },
+    {
+      "detail": "Status=Enabled",
+      "id": "s3.versioning",
+      "ok": true
+    },
+    {
+      "detail": "ObjectLockEnabled=Enabled",
+      "id": "s3.object_lock_enabled",
+      "ok": true
+    },
+    {
+      "detail": "Mode=COMPLIANCE Days=2555 Years=None",
+      "id": "s3.default_retention",
+      "ok": true
+    },
+    {
+      "detail": "Key=evidence/probe-20261218T192243Z.json VersionId=8b6fe288-ca3a-4cc2-973d-4185605bebd1",
+      "id": "s3.locked_put",
+      "ok": true
+    },
+    {
+      "detail": "Mode=COMPLIANCE",
+      "id": "s3.object_retention_mode",
+      "ok": true
+    },
+    {
+      "detail": "suppression refusée (AccessDenied)",
+      "id": "s3.delete_refused",
+      "ok": true
+    },
+    {
+      "detail": "polyrisk-local-audit",
+      "id": "cloudtrail.trails",
+      "ok": true
+    },
+    {
+      "detail": "LatestDeliveryTime=2026-12-18 19:22:42.787000+00:00",
+      "id": "cloudtrail.polyrisk-local-audit.logging",
+      "ok": true
+    }
+  ],
+  "collected_at": "2026-12-18T19:22:43.557921+00:00",
+  "db_identity": {},
+  "identity": {
+    "account": "111122223333",
+    "arn": "arn:aws:iam::111122223333:root"
+  },
+  "notes": [],
+  "region": "eu-west-1",
+  "rotation": [
+    {
+      "kid": "v1",
+      "note": "clé asymétrique : rotation explicite par anneau de kid",
+      "rotation_enabled": false
+    }
+  ],
+  "summary": {
+    "failed": 0,
+    "ok": 13,
+    "total": 13,
+    "verdict": "PASS"
+  },
+  "tool": "scripts/aws_evidence.py"
+}
