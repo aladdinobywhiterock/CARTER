@@ -55,7 +55,7 @@ class FakeS3:
     def get_bucket_versioning(self, *, Bucket):
         return {"Status": self.versioning}
 
-    def get_bucket_object_lock_configuration(self, *, Bucket):
+    def get_object_lock_configuration(self, *, Bucket):
         return {"ObjectLockConfiguration": {
             "ObjectLockEnabled": self.lock,
             "Rule": {"DefaultRetention": {"Mode": self.mode, "Days": 2555}},
