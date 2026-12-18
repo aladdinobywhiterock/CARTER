@@ -117,6 +117,14 @@ DPO, décisions G0/G1/G2) sont dans `LEGAL_SIGNATURE_DOSSIER_v0.6.6.md`. Aucune
 ligne de ce dossier n'est validée : toutes restent `EN ATTENTE` jusqu'à réception
 d'un document portant version, date, responsable et signature.
 
+Le kit `LEGAL_SIGNING_KIT_v0.6.6/` fournit les modèles PDF non signés
+(`J-1.pdf` à `J-8.pdf`) et le circuit de signature électronique auto-hébergé
+(Nextcloud + LibreSign, sans frais de licence). Ce circuit produit des
+signatures électroniques simples ou avancées, pas qualifiées eIDAS ; l'intégration
+d'un document signé passe par `scripts/legal_intake.py`. Le kit ne modifie
+aucun état du dossier : les lignes restent `EN ATTENTE` tant qu'un responsable
+désigné n'a pas signé.
+
 ## Règle de contribution
 
 Chaque ligne `EN ATTENTE` doit être close par une preuve ajoutée au dossier, jamais
