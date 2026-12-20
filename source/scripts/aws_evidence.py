@@ -90,7 +90,7 @@ def collect_s3_evidence(
     except Exception as exc:  # noqa: BLE001
         _check(report, "s3.versioning", False, _error_text(exc))
     try:
-        config = s3.get_bucket_object_lock_configuration(Bucket=bucket)
+        config = s3.get_object_lock_configuration(Bucket=bucket)
         enabled = config.get("ObjectLockConfiguration", {}).get("ObjectLockEnabled")
         _check(report, "s3.object_lock_enabled", enabled == "Enabled",
                f"ObjectLockEnabled={enabled}")
